@@ -1,3 +1,10 @@
+import { connect } from "./storage.js";
+import { director } from "./director.js";
+import { feedback } from "./feedback.js";
+import { activity, available } from "./studio.js";
+import { decorate, design, wardrobe, stamp } from "./creative.js";
+import { parse, additions, projectFor } from "./companion.js";
+import { kinds } from "./safety.js";
 import * as T from "./three.module.js";
 import { area, edge, gaps, fits } from "./math.js";
 const $ = (id) => document.getElementById(id),
@@ -8,29 +15,22 @@ const headers = {
     (x) => x.toString(16).padStart(2, "0"),
   ).join("")),
 };
-let state = (await (await fetch("/save", { headers })).json()) || {
-  rev: 0,
-  items: [],
-};
-let rev = state.rev,
-  queue = Promise.resolve(),
-  failed = false;
-function save() {
-  const body = JSON.stringify({ ...state, rev: ++rev });
-  $("status").textContent = "Opslaan…";
-  queue = queue
-    .then(async () => {
-      if (failed) return;
-      const r = await fetch("/save", { method: "PUT", headers, body });
-      if (!r.ok) throw Error();
-      if (JSON.parse(body).rev === rev)
-        $("status").textContent = "✓ Opgeslagen";
-    })
-    .catch(() => {
-      failed = true;
-      $("status").textContent =
-        "Niet opgeslagen · controleer verbinding en herlaad";
-    });
+const { state, save, revision } = await connect(headers, $("status"));
+const learning = await director(headers);
+state.version = 1;
+state.look ??= { shirt: 0, style: 0, skin: 0, hair: 0, hat: 0 };
+let studio = null,
+  closet = false,
+  offer = null,
+  project = null,
+  openActivity = null;
+function flash(pass, message, filter) {
+  feedback(
+    pass,
+    message,
+    world.children.find((g) => g.userData.id === selected),
+    filter,
+  );
 }
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(),
@@ -118,20 +118,14 @@ const hero = new T.Group(),
 scene.add(hero, pip);
 hero.position.set(9, 0, 11.4);
 for (let a of [-1, 1]) {
-  shape(hero, a * 0.16, 0.23, 0, 0.24, 0.44, 0.27, "#33466b");
-  shape(hero, a * 0.16, 0.1, 0.07, 0.29, 0.19, 0.4, "#fff");
-  shape(hero, a * 0.36, 0.68, 0, 0.2, 0.4, 0.3, "#ff9473", ball);
-  shape(hero, a * 0.42, 1.4, -0.14, 0.42, 0.45, 0.46, "#593444", ball);
-  shape(hero, a * 0.15, 1.18, 0.37, 0.075, 0.113, 0.07, "#322b39", ball);
   shape(pip, a * 0.13, 0.02, 0.31, 0.078, 0.115, 0.08, "#342843", ball);
   shape(pip, a * 0.24, 0.34, 0, 0.21, 0.37, 0.2, "#ff9b37", ball);
 }
-shape(hero, 0, 0.65, 0, 0.73, 0.77, 0.62, "#ee5975", ball);
-shape(hero, 0, 1.21, 0, 0.85, 0.82, 0.8, "#ffc397", ball);
-shape(hero, 0, 1.43, -0.09, 0.94, 0.65, 0.88, "#593444", ball);
 shape(pip, 0, 0, 0, 0.84, 0.74, 0.66, "#ffbe34", ball);
 shape(pip, 0, -0.08, 0.34, 0.15, 0.09, 0.13, "#ec7840", ball);
-let topView = false,
+let cutaway = null,
+  focusOn = null,
+  topView = false,
   scale = 1,
   dirty = true;
 function camera() {
@@ -149,6 +143,10 @@ function camera() {
   });
   cam.position.set(topView ? 10 : 21, 40, topView ? 8.001 : 39);
   cam.lookAt(10, 0, 8);
+  if (focusOn) {
+    cam.position.x += focusOn.x + focusOn.w / 2 - 10;
+    cam.position.z += focusOn.z + focusOn.d / 2 - 8;
+  }
   cam.setViewOffset(w, h, 74, 25, w, h);
   cam.updateProjectionMatrix();
   dirty = true;
@@ -161,11 +159,12 @@ $("view").onclick = () => {
   camera();
 };
 $("zoom").onclick = () => {
-  scale = Math.min(2, scale + 0.2);
+  scale = Math.min(3, scale + 0.2);
   camera();
 };
 $("out").onclick = () => {
   scale = Math.max(0.65, scale - 0.2);
+  if (scale <= 1) focusOn = null;
   camera();
 };
 const keys = new Set();
@@ -203,7 +202,7 @@ const colors = {
   geel: "#ffce55",
   groen: "#69bf79",
 };
-const kinds = ["Zwembad", "Huis", "Tuin", "Boom", "Bank", "Pad"];
+wardrobe(hero, shape, ball, state.look);
 const history = [];
 let selected = null,
   draft = null,
@@ -213,11 +212,15 @@ let selected = null,
   guide = false,
   investigation = null;
 const current = () => draft || state.items.find((i) => i.id === selected);
+const decals = new Map(),
+  plane = new T.PlaneGeometry(0.84, 0.84);
 function draw() {
+  const activeSeeds = new Set();
+
   world.clear();
   for (const o of [
     ...state.items.filter((i) => i.id !== draft?.id),
-    ...(draft ? [draft] : []),
+    ...(draft ? [draft, ...additions(draft, project)] : []),
   ]) {
     const { x, z, w, d, kind, color } = o,
       g = new T.Group();
@@ -231,19 +234,52 @@ function draw() {
         : o.id === selected
           ? "#ffba29"
           : "#fff4d8";
+    if (o.pattern === "bloem") activeSeeds.add(o.design);
     const y = o.small ? 0.48 : 0.1;
     block(w / 2, y, d / 2, w + 0.14, 0.14, d + 0.14, rim);
     if (kind === "Boom") {
       tree(g, 0.5, 0.5, y);
       continue;
     }
-    if (kind === "Bank") {
-      block(1, 0.79, 0.5, 2, 0.48, 0.96, color);
-      block(1, 1.17, 0.13, 2, 0.74, 0.3, color);
-      for (let j of [0.12, 1.88]) block(j, 1, 0.55, 0.23, 0.56, 0.91, color);
+    const measuring = selected === o.id && (studio || investigation);
+    if (
+      decorate(
+        measuring || cutaway === o.id
+          ? { ...o, floors: 1, parts: studio ? [...marks] : o.parts }
+          : o,
+        block,
+        ball,
+      )
+    )
       continue;
+    if (o.fence && !measuring) {
+      for (const h of [0.35, 0.68]) {
+        for (const x of [0, w]) block(x, h, d / 2, 0.095, 0.105, d, "#fff7dd");
+        for (const z of [0, d]) block(w / 2, h, z, w, 0.105, 0.095, "#fff7dd");
+      }
+      for (let j = 0; j <= w; j++)
+        for (const z of [0, d]) block(j, 0.48, z, 0.13, 0.95, 0.13, "#fff7dd");
+      for (let j = 1; j < d; j++)
+        for (const x of [0, w]) block(x, 0.48, j, 0.13, 0.95, 0.13, "#fff7dd");
     }
     if (kind === "Huis") {
+      if (!measuring && cutaway !== o.id && o.roof) {
+        const height = 1.52 * (o.floors || 1);
+        for (let j = 0; j < 5; j++)
+          block(
+            w / 2,
+            height + j * 0.19 + 0.16,
+            d / 2,
+            w + 0.42,
+            0.21,
+            (d + 0.5) * (1 - j * 0.19),
+            j % 2 ? "#be4d43" : "#e86c55",
+          );
+        block(w * 0.75, height + 1, d * 0.4, 0.47, 0.89, 0.52, "#965937");
+      }
+      block(0.09, 0.81, d / 2, 0.11, 1.34, 0.83, "#b57644");
+      block(0.16, 0.76, d / 2 + 0.24, 0.1, 0.1, 0.1, "#ffec69");
+
       block(w / 2, 0.82, 0, w, 1.45, 0.14, "#ffe0b6");
       block(0, 0.82, d / 2, 0.14, 1.45, d, "#ffe0b6");
       for (let j = 1; j < w; j += 2)
@@ -254,6 +290,9 @@ function draw() {
         b = Math.floor(i / w) + 0.5;
       if (
         kind === "Tuin" &&
+        !o.fence &&
+        !measuring &&
+        !o.parts?.includes(i) &&
         (a === 0.5 || a === w - 0.5 || b === 0.5 || b === d - 0.5)
       )
         block(a, 0.53, b, 0.82, 0.95, 0.82, "#438f5c", ball);
@@ -268,6 +307,17 @@ function draw() {
               : "#d1b592";
       const tile = block(a, y + 0.11, b, 0.94, 0.1, 0.94, c);
       tile.userData.index = i;
+      if (!measuring && o.pattern === "bloem" && filled) {
+        if (!decals.has(o.design)) decals.set(o.design, stamp(T, o.design));
+        const mesh = new T.Mesh(plane, decals.get(o.design));
+        mesh.position.set(a, y + 0.19, b);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.userData.index = i;
+        g.add(mesh);
+      }
+      if (!measuring) design(o, i, a, b, block, ball);
+      if (studio && selected === o.id && marks.has(i))
+        design({ ...o, parts: [i] }, i, a, b, block, ball);
       if (kind === "Zwembad" && filled && i % 3 === 0)
         block(a, 0.27, b, 0.52, 0.02, 0.08, "#c5ffff");
     }
@@ -314,9 +364,22 @@ function draw() {
       }
     }
   }
+  for (const [seed, m] of decals)
+    if (!activeSeeds.has(seed)) {
+      m.map.dispose();
+      m.dispose();
+      decals.delete(seed);
+    }
   dirty = true;
 }
 function reset() {
+  $("feedback").hidden = true;
+  project = null;
+  openActivity = null;
+  learning.skip();
+  studio = null;
+  closet = false;
+  offer = null;
   draft = null;
   move = false;
   marks.clear();
@@ -327,9 +390,35 @@ function commit(o, message, remove = false) {
   history.push(structuredClone(state.items));
   if (history.length > 60) history.shift();
   state.items = state.items.filter((b) => b.id !== o.id);
-  if (!remove) state.items.push({ ...o });
+  if (!remove) {
+    if (o.parts)
+      o.parts = o.parts.filter((i) => i < (o.kind === "Pizza" ? 10 : area(o)));
+    state.items.push({ ...o }, ...additions(o, project));
+  }
   selected = remove ? null : o.id;
   reset();
+  if (
+    !remove &&
+    (!o.small || o.kind === "Pizza") &&
+    !message.includes("tegels")
+  ) {
+    offer = learning.opportunity(o, available(o));
+    if (offer && message === "Mooi plekje!") {
+      const invitations = {
+        Breuken: "Zullen we de tuin delen met de bijen?",
+        Geld: "Zullen we samen een pizza bestellen?",
+        Procenten: "Kun je een deel van je ontwerp versieren?",
+        Delen: "Zullen we de rekening delen?",
+      };
+      message =
+        offer.skips >= 2
+          ? "Zullen we samen iets kleins proberen?"
+          : invitations[offer.topic] ||
+            "Ik heb een idee voor je " +
+              o.kind.toLowerCase() +
+              ". Kijk rechts!";
+    }
+  }
   save();
   say(message);
   render();
@@ -349,18 +438,32 @@ $("undo").onclick = () => {
   render();
   say("Zo was het eerst.");
 };
-function start(kind, w, d, color) {
+function start(kind, w, d, color, pattern) {
+  if (focusOn) {
+    focusOn = null;
+    scale = 1;
+    camera();
+  }
+  if (state.items.length >= 160)
+    return say("Je eiland is vol. Maak eerst wat ruimte.");
+
   reset();
   const small = kinds.indexOf(kind) > 2;
   w = small
-    ? kind === "Bank"
+    ? ["Bank", "Pizza", "Tafel"].includes(kind)
       ? 2
       : 1
     : Math.max(1, Math.min(16, w || (kind === "Zwembad" ? 8 : 5)));
-  d = small ? 1 : Math.max(1, Math.min(14, d || 4));
+  d = small
+    ? ["Pizza", "Bed", "Tafel"].includes(kind)
+      ? 2
+      : 1
+    : Math.max(1, Math.min(14, d || 4));
   selected = Date.now();
   draft = {
     id: selected,
+    pattern,
+    design: Math.floor(Math.random() * 65535) + 1,
     kind,
     w,
     d,
@@ -377,6 +480,10 @@ function start(kind, w, d, color) {
         colors.groen,
         colors.paars,
         "#edd3ad",
+        colors.geel,
+        colors.geel,
+        colors.paars,
+        colors.turquoise,
       ][kinds.indexOf(kind)],
   };
   move = true;
@@ -391,8 +498,18 @@ function btn(parent, label, fn, cls = "") {
   parent.append(el);
   return el;
 }
+btn($("tools"), "✿ Kleding", () => {
+  reset();
+  closet = true;
+  selected = null;
+  render();
+});
 kinds.forEach((k, i) =>
-  btn($("tools"), ["≈", "⌂", "❀", "♣", "▰", "▦"][i] + "  " + k, () => start(k)),
+  btn(
+    $("tools"),
+    ["≈", "⌂", "❀", "♣", "▰", "▦", "◕", "☀", "▤", "▥"][i] + "  " + k,
+    () => start(k),
+  ),
 );
 function paint(c) {
   let o = current();
@@ -407,7 +524,8 @@ function paint(c) {
       "Nieuwe kleur! Met Terug draai je de keuze terug.",
     );
 }
-function fill(n) {
+function fill(n, order = false) {
+  cutaway = selected;
   const o = current(),
     before = o.n,
     total = area(o);
@@ -420,6 +538,16 @@ function fill(n) {
           : "Precies genoeg! " + n + " tegels."
         : "Kijk eens naar je vloer.";
   commit({ ...o, n: Math.min(n, total) }, text);
+  if (n === total || order)
+    flash(
+      n === total,
+      n === total
+        ? "Precies genoeg!"
+        : n < total
+          ? "Er zijn nog lege vakjes"
+          : "Tegels over",
+      (m) => m.userData.index != null && (n >= total || m.userData.index >= n),
+    );
   if (n > total) {
     const extra = document.createElement("p");
     extra.textContent = "Over: " + (n - total) + " tegels";
@@ -440,6 +568,8 @@ function fill(n) {
     }, 4800);
 }
 function help() {
+  if (studio) return studio.hint();
+  if (investigation) learning.hint();
   const o = current();
   if (investigation) {
     const border = investigation.border;
@@ -467,12 +597,14 @@ function help() {
       "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Kies Oppervlakte of Omtrek.",
     );
   if (!o.n) {
+    cutaway = selected;
     if (guide) return fill(o.w);
     guide = true;
     say(
       "De gouden vakjes vormen één rij. Klik op een gouden vakje om samen die rij te leggen.",
     );
   } else {
+    cutaway = selected;
     counting = true;
     say("Klik elk leeg vakje één keer aan. Ik tel met je mee.");
   }
@@ -484,6 +616,7 @@ function render() {
   const p = $("panel"),
     o = current();
   p.replaceChildren();
+  p.scrollTop = 0;
   const add = (tag, text, parent = p) => {
     const a = document.createElement(tag);
     a.textContent = text;
@@ -491,6 +624,34 @@ function render() {
     return a;
   };
   const row = () => add("article", "");
+  if (closet) {
+    add("h2", "Kledingkast");
+    for (const [k, title] of Object.entries({
+      style: "Kapsel",
+      shirt: "Outfit",
+      skin: "Huidskleur",
+      hair: "Haarkleur",
+      hat: "Hoed",
+    })) {
+      const r = row();
+      add("span", title, r);
+      btn(r, "‹", () => change(-1));
+      btn(r, "›", () => change(1));
+      function change(d) {
+        state.look[k] =
+          (state.look[k] + d + (k === "style" ? 3 : 6)) %
+          (k === "style" ? 3 : 6);
+        wardrobe(hero, shape, ball, state.look);
+        save();
+      }
+    }
+    btn(row(), "Klaar", () => {
+      reset();
+      render();
+    });
+    say("Probeer een nieuw kapsel of een andere kleur!");
+    return;
+  }
   add("h2", o ? o.kind : "Mijn eiland");
   if (!o) {
     add(
@@ -498,8 +659,14 @@ function render() {
       "Kies links iets om te bouwen. Klik op het eiland om rond te lopen.",
     );
     add("small", "Je kunt ook lopen met de pijltjestoetsen.");
+    add("p", "Breuken ontdekken? Plant een tuin of organiseer een pizzafeest.");
+    add("small", "Eiland " + headers["X-Plot"].slice(0, 6));
+    const ideas = add("details", "");
+    add("summary", "Ideeën van Pip", ideas);
+    for (const key of ["feest", "salon", "strand", "tuinfeest"])
+      btn(ideas, projectFor(key).title, () => startProject(key));
     if (state.items.length) add("hr", "");
-    for (const b of state.items.slice(-8).reverse())
+    for (const b of state.items.slice().reverse())
       btn(
         row(),
         b.kind + " · " + b.w + " × " + b.d + (gaps(b) ? " · bezig" : ""),
@@ -525,7 +692,7 @@ function render() {
         });
     }
   }
-  if (o.kind !== "Boom") {
+  if (!investigation && o.kind !== "Boom") {
     const r = row();
     for (const [name, c] of Object.entries(colors)) {
       const b = btn(r, "", () => paint(c), "dot");
@@ -534,8 +701,46 @@ function render() {
       b.setAttribute("aria-label", name);
     }
   }
+  if (draft && project)
+    add(
+      "p",
+      project.title +
+        " · " +
+        [o.kind, ...project.items.map((i) => i[0])].join(", "),
+    );
+  if (draft && ["Bed", "Bank"].includes(o.kind))
+    btn(row(), "Draai", () => {
+      [o.w, o.d] = [o.d, o.w];
+      o.rot = ((o.rot || 0) + 1) % 4;
+      render();
+    });
+  if (draft && o.kind === "Huis") {
+    btn(row(), o.roof ? "Zonder dak" : "Met dak", () => {
+      o.roof = !o.roof;
+      cutaway = null;
+      render();
+    });
+
+    const r = row();
+    add("span", (o.floors || 1) + " laag / lagen", r);
+    btn(r, "Minder", () => {
+      o.floors = Math.max(1, (o.floors || 1) - 1);
+      render();
+    });
+    btn(r, "Hoger", () => {
+      o.floors = Math.min(3, (o.floors || 1) + 1);
+      render();
+    });
+  }
   if (draft) {
-    if (!fits(o, state.items))
+    if (
+      !fits(o, state.items) ||
+      additions(o, project).some((part) => !fits(part, state.items)) ||
+      state.items.length +
+        additions(o, project).length +
+        (state.items.some((i) => i.id === o.id) ? 0 : 1) >
+        160
+    )
       add(
         "p",
         "Kies een vrije plek op het gras. Laat bij het zwembad één meter vrij tussen gebouwen.",
@@ -561,19 +766,122 @@ function render() {
     });
     return;
   }
+  function begin(border) {
+    reset();
+    learning.start(o, border ? "Omtrek" : "Oppervlakte");
+    investigation = { border, preview: null, hint: 0 };
+    say(
+      border
+        ? "Hoeveel meter lint heb je nodig voor de hele rand?"
+        : "Hoeveel vierkante meters passen binnen de rand?",
+    );
+    render();
+  }
+  openActivity = (t) =>
+    ["Oppervlakte", "Omtrek"].includes(t) ? begin(t === "Omtrek") : play(t);
+  function play(topic) {
+    reset();
+    studio = {};
+    studio = activity(o, topic, {
+      btn,
+      add,
+      row,
+      learning,
+      say,
+      draw,
+      marks,
+      flash,
+      panel: p,
+      finish: (parts) =>
+        commit(
+          { ...o, parts },
+          o.kind === "Pizza"
+            ? "De pizza staat klaar!"
+            : "Je ontwerp is bewaard!",
+        ),
+      leave: () => {
+        reset();
+        say("Je kunt altijd weer verdergaan.");
+        render();
+      },
+    });
+  }
+  if (!investigation && (!o.small || o.kind === "Pizza")) {
+    const focus = btn(row(), "Van dichtbij", () => {
+      focusOn = o;
+      scale = Math.min(3, 18 / Math.max(o.w, o.d));
+      camera();
+      render();
+    });
+    if (focusOn)
+      btn(focus.parentElement, "Eiland", () => {
+        focusOn = null;
+        scale = 1;
+        camera();
+        render();
+      });
+
+    if (o.kind === "Huis" && (o.roof || o.floors > 1))
+      btn(row(), cutaway === o.id ? "Toon huis" : "Kijk binnen", () => {
+        cutaway = cutaway === o.id ? null : o.id;
+        render();
+      });
+    const opt = available(o);
+    if (offer && opt.includes(offer.topic)) {
+      const t = offer.topic;
+      const prompt = row();
+      btn(prompt, "✦ Pip · " + t, () => openActivity(t), "suggest");
+      btn(prompt, "Later", () => {
+        learning.decline(o, t);
+        offer = null;
+        say("Prima! Jij kiest wat je wilt bouwen.");
+        render();
+      });
+    }
+    const a = row();
+    for (const t of opt.filter((t) => !["Oppervlakte", "Omtrek"].includes(t)))
+      btn(a, t, () => play(t));
+  }
   if (!o.small) {
+    if (!investigation) {
+      btn(row(), o.kind === "Tuin" ? "Maak een hek" : "Help Pip kiezen", () => {
+        p.replaceChildren();
+        add("h2", "Samen meten");
+        const fence = o.kind === "Tuin";
+        const prompt = fence
+          ? "Ik wil een hek om de tuin. Eén zijde is " +
+            o.w +
+            " meter lang. Wat mis ik nog?"
+          : "We willen de hele bodem bedekken. Wat moeten we meten?";
+        say(prompt);
+        add("p", prompt);
+        const wrong = () => {
+          flash(false, "Kijk nog eens", (m) => m.userData.index != null);
+          say(
+            fence
+              ? "Kijk naar de zijde om de hoek."
+              : "De rand loopt eromheen. Wat ligt er binnenin?",
+          );
+        };
+        btn(row(), fence ? "De kleur" : "De omtrek", wrong);
+        btn(row(), fence ? "De andere zijde" : "De oppervlakte", () => {
+          begin(fence);
+          say(
+            fence
+              ? "De andere zijde is " +
+                  o.d +
+                  " meter. Hoe lang is het hele hek?"
+              : "Ja! Hoeveel tegels van 1 m² passen er binnenin?",
+          );
+        });
+        btn(row(), "Verder spelen", () => {
+          say("Bouw gerust verder.");
+          render();
+        });
+      });
+    }
     add("p", o.w + " × " + o.d + " meter");
     const r = row();
-    function begin(border) {
-      reset();
-      investigation = { border, preview: null, hint: 0 };
-      say(
-        border
-          ? "Hoeveel meter lint heb je nodig voor de hele rand?"
-          : "Hoeveel vierkante meters passen binnen de rand?",
-      );
-      render();
-    }
     btn(r, "Oppervlakte", () => begin(false));
     btn(r, "Omtrek", () => begin(true));
     if (investigation) {
@@ -582,6 +890,11 @@ function render() {
         { w, d } = o;
       const total = border ? edge(o) : area(o),
         unit = border ? "m" : "m²";
+      if (
+        learning.settings.verification &&
+        learning.stats(border ? "Omtrek" : "Oppervlakte").steps === 0
+      )
+        add("small", "Je kunt je idee controleren door te tellen.");
       add(
         "p",
         border
@@ -603,7 +916,28 @@ function render() {
         task.preview = n;
         marks.clear();
         draw();
+        learning.result(n === total);
+        flash(
+          n === total,
+          n === total
+            ? "Precies goed!"
+            : n < total
+              ? "Nog te weinig"
+              : "Te veel",
+          (m) =>
+            m.userData.measure != null &&
+            (n >= total || m.userData.measure >= n),
+        );
         if (n === total) {
+          if (border && o.kind === "Tuin" && !o.fence && !$("buildFence")) {
+            const b = btn(
+              row(),
+              "Hek plaatsen",
+              () => commit({ ...o, fence: true }, "Het hek staat!"),
+              "go",
+            );
+            b.id = "buildFence";
+          }
           say(
             border
               ? "Precies! De vier kanten samen: " +
@@ -692,7 +1026,7 @@ function render() {
           "Erbij leggen",
           () => {
             let n = Number(num.value);
-            if (Number.isInteger(n) && n > 0 && n <= 999) fill(o.n + n);
+            if (Number.isInteger(n) && n > 0 && n <= 999) fill(o.n + n, true);
             else say("Kies een heel aantal van 1 tot 999.");
           },
           "go",
@@ -705,6 +1039,24 @@ function render() {
         );
       } else add("p", "✓ Helemaal bedekt");
     }
+  }
+  if (!o.small) {
+    const style = add("details", "");
+    add("summary", "Patroon ontwerpen", style);
+    for (const pattern of [
+      "sterren",
+      "strepen",
+      "ruit",
+      "stippen",
+      "bloem",
+      "effen",
+    ])
+      btn(style, pattern === "bloem" ? "Nieuwe bloem" : pattern, () =>
+        commit(
+          { ...o, pattern, design: Math.floor(Math.random() * 65535) + 1 },
+          "Je patroon is aangepast.",
+        ),
+      );
   }
   const r = row();
   btn(r, o.small ? "Verplaats" : "Aanpassen", () => {
@@ -721,6 +1073,9 @@ function render() {
   btn(p, "Verder spelen", () => {
     reset();
     selected = null;
+    focusOn = null;
+    scale = 1;
+    camera();
     render();
     say("Je kunt altijd verder bouwen.");
   });
@@ -747,6 +1102,11 @@ renderer.domElement.onclick = (e) => {
   }
   world.updateMatrixWorld(true);
   const hit = ray.intersectObject(world, true)[0]?.object;
+  if (studio) {
+    if (hit?.parent.userData.id === selected && hit.userData.index != null)
+      studio.toggle(hit.userData.index);
+    return;
+  }
   if (hit) {
     const id = hit.parent.userData.id,
       i = hit.userData.index,
@@ -754,6 +1114,7 @@ renderer.domElement.onclick = (e) => {
     if (investigation && id === selected) {
       const j = hit.userData.measure;
       if (j == null) return;
+      learning.check();
       investigation.preview = null;
       marks.add(j);
       draw();
@@ -786,14 +1147,115 @@ renderer.domElement.onclick = (e) => {
     render();
   }
 };
-$("chat").onsubmit = (e) => {
+function startProject(key, color) {
+  const plan = projectFor(key);
+  start(plan.base, undefined, undefined, color);
+  if (!draft) return;
+  project = plan;
+  render();
+  say(
+    "Hier is mijn idee voor een " +
+      plan.title.toLowerCase() +
+      ". Waar wil je het bouwen?",
+  );
+}
+let turnNumber = 0;
+$("chat").onsubmit = async (e) => {
   e.preventDefault();
-  const s = $("idea").value.toLowerCase();
+  let s = $("idea").value.toLowerCase();
   $("idea").value = "";
-  const kind =
-    kinds.find((k) => s.includes(k.toLowerCase())) ||
-    (s.includes("kamer") ? "Huis" : null);
-  const c = Object.entries(colors).find(([name]) => s.includes(name))?.[1];
+  let { kind, c, pattern, feature } = parse(s, kinds, colors);
+  const turn = ++turnNumber,
+    object = current(),
+    version = revision(),
+    context = studio || investigation;
+  if (!s.trim()) return;
+  if (/\b(nee|geen|niet doen|laat maar)\b/.test(s))
+    return say("Prima, jij kiest.");
+  if (
+    !feature &&
+    s !== "pizzafeest" &&
+    !s.includes("help") &&
+    (!kind || /feest|hoek|samen|met een/.test(s)) &&
+    !/groter|kleiner/.test(s) &&
+    !(c || pattern)
+  ) {
+    const { intent } = await fetch("/intent", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text: s }),
+      signal: AbortSignal.timeout(2500),
+    })
+      .then((r) => r.json())
+      .catch(() => ({}));
+    if (
+      turn !== turnNumber ||
+      object !== current() ||
+      version !== revision() ||
+      context !== (studio || investigation)
+    )
+      return;
+    if (projectFor(intent)) return startProject(intent, c);
+    if (kinds.includes(intent)) kind = intent;
+    if (intent === "hulp") return help();
+    if (intent === "pauze" || intent === "nee") {
+      reset();
+      render();
+      return say("We kunnen later verder spelen.");
+    }
+    if (intent === "hoi")
+      return say(
+        "Hoi! Ik ben Pip, je digitale bouwhulp. Zullen we een tuinfeest maken?",
+      );
+    if (intent === "verras" && object && !object.small && !draft)
+      return commit(
+        {
+          ...object,
+          pattern: "bloem",
+          design: Math.floor(Math.random() * 65535) + 1,
+        },
+        "Een nieuw bloempatroon!",
+      );
+    if (["oppervlakte", "omtrek", "breuken", "procenten"].includes(intent)) {
+      const topic = intent[0].toUpperCase() + intent.slice(1);
+      if (openActivity && object && available(object).includes(topic))
+        return openActivity(topic);
+      return say("Kies eerst een tuin, huis of zwembad op het eiland.");
+    }
+    if (["groter", "kleiner"].includes(intent)) s = intent;
+  }
+
+  if (feature) {
+    say("Dat kan ik nog niet bouwen. Zal ik het idee voor je ouders bewaren?");
+    const el = btn($("panel"), "Bewaar idee: " + feature, async () => {
+      const r = await learning.proposal(feature);
+      el.remove();
+      say(
+        r?.ok
+          ? "Ik heb het idee doorgegeven aan je ouders."
+          : "Dat lukte niet. Probeer het later nog eens.",
+      );
+    });
+    return;
+  }
+  if (studio && s.includes("help")) return help();
+  if (studio) {
+    reset();
+    render();
+  }
+  if (
+    pattern &&
+    current() &&
+    (!kind || kind === current().kind) &&
+    !current().small
+  ) {
+    const change = { ...current(), pattern, color: c || current().color };
+    if (draft) {
+      draft = change;
+      render();
+    } else commit(change, "Een nieuw patroon! Met Terug draai je het terug.");
+    return;
+  }
   const dims = s.match(/(\d+)\s*(?:bij|x|×)\s*(\d+)/);
   if (s.includes("help")) return help();
   if (
@@ -815,9 +1277,17 @@ $("chat").onsubmit = (e) => {
   }
   if (c && current() && (!kind || (kind === current().kind && !dims)))
     return paint(c);
-  if (kind) return start(kind, Number(dims?.[1]), Number(dims?.[2]), c);
+  if (kind)
+    return start(kind, Number(dims?.[1]), Number(dims?.[2]), c, pattern);
   say(
     "Dat kan ik nog niet. Probeer “een roze huis”, “zwembad 8 bij 4” of “maak dit groter”.",
   );
 };
+const unfinished = state.items.filter((o) => !o.small && gaps(o) > 0).at(-1);
+if (unfinished)
+  say(
+    "Welkom terug! Je " +
+      unfinished.kind.toLowerCase() +
+      " is nog niet af. Je kunt verder bouwen of iets nieuws maken.",
+  );
 render();

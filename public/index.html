@@ -157,6 +157,150 @@
       border: 1px solid #edeadd;
     }
   </style>
+  <style>
+    #feedback {
+      position: fixed;
+      pointer-events: none;
+      left: 45%;
+      top: 12%;
+      transform: translateX(-50%);
+      border-radius: 24px;
+      padding: 12px 24px;
+      color: white;
+      background: #067345;
+      box-shadow: 0 6px 15px #17412744;
+      font-size: 20px;
+      font-weight: bold;
+      z-index: 5;
+    }
+    #feedback[data-outcome="retry"] {
+      background: #ae3136;
+    }
+    .patch {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), 1fr);
+      gap: 2px;
+      margin: 12px 0;
+    }
+    .patch button {
+      padding: 0;
+      aspect-ratio: 1;
+      border-radius: 4px;
+      background: #a9d887;
+      max-height: 52px;
+    }
+    .patch button.picked {
+      background: radial-gradient(
+        circle,
+        #ffe953 20%,
+        #ef6684 21% 52%,
+        #649d53 53%
+      );
+    }
+    .pizza {
+      width: 195px;
+      height: 195px;
+      position: relative;
+      margin: 12px auto;
+      border-radius: 50%;
+      background: #c27232;
+      box-shadow: 0 5px 0 #98452c;
+    }
+    .pizza button {
+      position: absolute;
+      inset: 0;
+      clip-path: polygon(50% 50%, 34.4% 1%, 65.6% 1%);
+      background:
+        radial-gradient(circle at 50% 19%, #cd4937 6%, transparent 7%),
+        radial-gradient(circle at 53% 34%, #9fb44a 3%, transparent 4%),
+        radial-gradient(#ffdc79 63%, #e39645 64%);
+      border-radius: 50%;
+      transform: rotate(calc(var(--i) * 36deg));
+    }
+    .pizza button.picked {
+      filter: saturate(1.7);
+      transform: rotate(calc(var(--i) * 36deg)) translateY(-7px);
+      background:
+        radial-gradient(circle at 50% 20%, #ffc440 6%, transparent 7%), #ec6749;
+    }
+    .pizza button:hover,
+    .patch button:hover {
+      filter: brightness(1.18);
+    }
+    .sample {
+      box-shadow: inset 0 0 0 3px #344f92;
+    }
+    .pizza .sample {
+      filter: hue-rotate(175deg);
+    }
+    [data-result="yes"] {
+      outline: 4px solid #23ae72;
+    }
+    [data-result="no"] {
+      outline: 4px dashed #ce3444;
+    }
+    .legend {
+      font-weight: bold;
+      font-size: 17px;
+    }
+    .track {
+      background: #e5e3d4;
+      height: 12px;
+      margin: 5px 0;
+    }
+    .track div {
+      background: #159695;
+      height: 100%;
+    }
+    .plates {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .plates span {
+      font-size: 13px;
+      border: 1px solid #d6ddd4;
+      padding: 3px;
+      border-radius: 12px;
+    }
+    #tools {
+      max-height: calc(100vh - 260px);
+      overflow: auto;
+      padding: 5px;
+    }
+    #tools button {
+      padding: 8px 11px;
+    }
+    aside {
+      width: 292px;
+    }
+    aside button {
+      font-size: 15px;
+    }
+    #panel button.suggest {
+      background: #ffe3a3;
+    }
+    #panel {
+      scrollbar-width: thin;
+    }
+    #panel article {
+      margin: 8px 0;
+    }
+    #panel button:focus-visible {
+      outline: 3px solid #3459be;
+    }
+    footer {
+      max-height: 180px;
+      overflow: auto;
+    }
+    details summary {
+      cursor: pointer;
+      padding: 7px 0;
+      font-weight: bold;
+    }
+  </style>
+  <output hidden id="feedback" aria-live="polite"></output>
   <header>
     <strong>Thinkle</strong><span id="status"></span
     ><button id="undo">↶ Terug</button><button id="view">⌗ Bovenaanzicht</button
@@ -165,7 +309,7 @@
   <nav id="tools"></nav>
   <aside id="panel"></aside>
   <footer>
-    <b>✦ Pip</b>　<span id="say"
+    <b>✦ Pip</b>　<span aria-live="polite" id="say"
       >Wat wil je vandaag maken? Kies iets links of vertel me je idee!</span
     >
     <form id="chat">

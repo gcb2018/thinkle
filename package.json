@@ -4,7 +4,9 @@
   "description": "",
   "scripts": {
     "test": "node --test test.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "journeys": "node browser.mjs && node journeys.mjs && node builds.mjs",
+    "model": "node install-model.mjs"
   },
   "repository": {
     "type": "git",
@@ -18,6 +20,7 @@
   },
   "homepage": "https://github.com/gcb2018/thinkle#readme",
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "three": "^0.187.0"
   },
   "private": true,

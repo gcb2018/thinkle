@@ -1,17 +1,55 @@
 # Thinkle
 
-Dutch home-network prototype. Open http://10.0.1.148:5067 on the home network in a desktop browser with WebGL 2. Use the same browser profile and URL to return to the same island. Each browser holds a random plot key in local storage. Clearing site data or using private browsing can lose access. Undo history lasts only until reload.
+A Dutch creative learning world for desktop browsers on a trusted home network. Open [Thinkle](http://10.0.1.148:5067) with WebGL 2. Use the same browser profile and URL next time. The browser holds a random island key. Clearing site data or using private browsing can lose access to that island.
 
-Try “zwembad 8 bij 4”, click Plaatsen and inspect Pip’s idea. Try laying 30 tiles. Use Klaar? and Help, switch to Bovenaanzicht and click the gaps. For a fresh project choose Huis and click a clear patch of grass. Pip understands a small set of Dutch keywords, dimensions and colors locally. No external model or chat history. Names and art are provisional.
+## Try it
 
-## Operations
+- **Tuin** — place a 5 × 4 garden. Choose Breuken, plant a design, compare the selected share and press Controleer. Bewaar ontwerp keeps the flowers even if you leave the challenge. Maak een hek turns a perimeter check into a fence.
+- **Pizza** — pick slices, compare fractions, decimal commas and percentages, then serve them. Try Geld, Delen, Vermenigvuldigen and Korting. Enter money with a decimal comma.
+- **Zwembad** — ask for “zwembad 8 bij 4”. Try 30 tiles, inspect the gaps, request help, count squares and add more. Short and long orders show their consequences.
+- **Huis** — adjust levels, add a roof and switch to Kijk binnen for a cutaway. Try different furniture, shapes and generated floor stamps. Rotate a sofa or bed while placing it.
+- **Pip** — try “Organiseer een feestje met eten en drinken” or “Hoe lang is de rand?”. The companion can interpret supported Dutch requests and preview combinations. Select Ideeën van Pip for a model-independent path. Undo applies to world edits during the current session.
+- **Kleding** — change outfit, hair, skin and hat. Use Van dichtbij to inspect a selected project and Eiland to zoom out.
 
-Node 22.13+ with node:sqlite. Run npm ci and npm start. HOST defaults to the Mac mini LAN address. Use HOST=127.0.0.1 for local-only development. Saves live in ~/.thinkle.sqlite. The installed service is managed with pm2 under the name thinkle. Use pm2 restart thinkle after server changes.
+## For parents
 
-Run npm test for geometry. Install Chromium with npx playwright install chromium and run node browser.mjs against the running LAN service for an isolated test plot. CHROME can point to an existing Chromium binary. RESTART=1 additionally restarts the local Thinkle PM2 service during that test.
+On the Mac mini itself open [Ouders](http://10.0.1.148:5067/ouders). The server creates a local password on first run. Read it on the Mac mini with `cat ~/.thinkle.sqlite.parent`. The dashboard API accepts requests only from the host with that password. Keep the service on a trusted private network. HTTP traffic is unencrypted.
 
-## Scope
+Match the island code in the game to the dashboard. Select topics for invitations, choose intensity, adjust review spacing and verification reminders, and cap model calls per minute per device IP. Reload the game after changing settings. Learners can still open tools directly. Review up to 500 learning events per island or delete them. The log describes in-game actions and cannot establish mastery. Generated requests in the inbox are selected from supported categories. Approval never executes code. An adult can export an edited development request separately.
 
-Three.js orthographic views share a single scene. This first experiment uses plain JavaScript with no build step. Test editing clarity and performance on the player's MacBook before deciding on a renderer. SQLite stores revision-checked snapshots. Geometry validation runs in the client. This prototype assumes a trusted LAN with plain HTTP and no accounts. Keep it off the public internet and avoid personal data.
+World saves live in `~/.thinkle.sqlite`. A successful edit creates a revision. Up to 30 previous snapshots per island are recoverable from the dashboard. Close the game before restoring and reload afterwards. The app retries transient errors while open. Wait for ✓ Opgeslagen. In a tab conflict save a JSON copy for manual recovery before reloading. Keep separate database backups before upgrades. Historical backups require separate retention and deletion management.
 
-Still open are server-side world validation, backup and recovery UI, parent controls, live provider review, adaptive scheduling, fractions, full construction tools and child playtesting. The four design documents describe the intended product.
+## Installation and verification
+
+Use Node 22.13+ with node:sqlite. Run `npm ci`, optionally `npm run model`, then `npm start`. HOST defaults to 10.0.1.148, PORT to 5067. Set THINKLE_DB to use a separate database. The home deployment uses PM2 process `thinkle`.
+
+The model installer downloads a pinned [multilingual MiniLM model](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2) into ~/.thinkle-models/pip. During play the server loads local files only. It embeds a short Dutch request and picks a matching intent from a fixed set. Capability checks and templates control actions and replies. Ambiguity can cause a poor match. No external model requests, free-form generated dialogue, raw chat logs, generated code or automated feature deployment. Without weights, the local keyword parser and manual tools remain available.
+
+Run `npm test` for arithmetic, validation and scheduling. Use an isolated test server for browser journeys to avoid creating test islands on the home deployment. Install Chromium with `npx playwright install chromium` or set CHROME to a compatible executable. Run the server from the repository root in one terminal.
+
+```sh
+HOST=127.0.0.1 PORT=5167 THINKLE_DB=/private/tmp/thinkle-testing.sqlite npm start
+```
+
+In another terminal, with the local model installed and ready, run
+
+```sh
+export URL=http://127.0.0.1:5167 TEST_DB=/private/tmp/thinkle-testing.sqlite
+node check-ops.mjs
+npm run journeys
+```
+
+The operations test changes the test server's settings and restores them. Browser journeys create synthetic worlds, review the test proposal, simulate a dropped save and check persisted results.
+
+## Delivery status
+
+| Plan | Implemented and tested | Remaining evidence or limits |
+|---|---|---|
+| 0 · Architecture | Three.js with two cameras, plain JavaScript modules, SQLite, versioned saves and bounded commands | Verify responsiveness on the actual MacBook. No independent Phaser build |
+| 1 · Pool | Free choice, contextual Pip, placement, previews, temporary visual feedback, counting, undo and saves | Observe voluntary investigation in a real playtest |
+| 2 · Sandbox | Rooms, garden, fence, decorations, outfit, pizza, fractions and arithmetic | Furniture placement remains permissive. No detailed physics |
+| 3 · Adaptation | Local records, delayed recall rules, hints, skip behavior, contextual invitations and parent controls | Initial heuristics require repeated playtests. No claim about learning outcomes |
+| 4 · Expansion | Local semantic intent matching, compound projects, seeded visual patterns, roof and stacked levels, parent proposal workflow | Upper levels are visual. The ground floor is editable. Art uses constrained procedural generation, with no external image provider |
+| 5 · Reassessment | Pizza table exercises food sharing, prices and discounts in the existing world | Rides, multiplayer, voice, larger worlds, other subjects and autonomous development remain optional directions |
+
+The four design documents describe the longer-term product. This README describes the current playable release.

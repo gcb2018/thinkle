@@ -8,7 +8,7 @@ try {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   p.on("pageerror", console.error);
   p.setDefaultTimeout(5000);
-  await p.goto("http://10.0.1.148:5067");
+  await p.goto(process.env.URL || "http://10.0.1.148:5067");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await p.fill("#idea", "zwembad 8 bij 4");
   await p.press("#idea", "Enter");
@@ -30,7 +30,7 @@ try {
   assert.match(await p.innerText("#say"), /2 lege/);
   await p.fill("#qty", "2");
   await click("Erbij leggen");
-  await p.waitForSelector("text=Opgeslagen");
+  await p.waitForSelector("text=✓ Opgeslagen");
   if (process.env.RESTART) {
     const { execFileSync } = await import("node:child_process");
     execFileSync("pm2", ["restart", "thinkle"]);
@@ -79,7 +79,7 @@ try {
   assert.match(await p.innerText("#say"), /18 . 2 = 20/);
   await click("paars");
   await click("↶ Terug");
-  await p.waitForSelector("text=Opgeslagen");
+  await p.waitForSelector("text=✓ Opgeslagen");
   console.log("PASS");
 } finally {
   await b.close();
