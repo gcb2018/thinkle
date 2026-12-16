@@ -1,0 +1,28 @@
+{
+  "name": "thinkle",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "start": "node server.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gcb2018/thinkle.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/gcb2018/thinkle/issues"
+  },
+  "homepage": "https://github.com/gcb2018/thinkle#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3"
+  }
+}

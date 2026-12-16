@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="nl">
+  <meta charset="utf-8" /><title>Thinkle · Mijn eiland</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #aee6ee;
+      color: #233f41;
+      font:
+        16px/1.45 ui-rounded,
+        "Trebuchet MS",
+        sans-serif;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      cursor: pointer;
+    }
+    header,
+    aside,
+    footer,
+    #tools {
+      position: fixed;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    header {
+      left: 22px;
+      right: 22px;
+      top: 18px;
+    }
+    strong {
+      font: bold 30px Georgia;
+      color: #204950;
+      letter-spacing: -1px;
+    }
+    #status {
+      margin-right: auto;
+      font-size: 13px;
+    }
+    aside,
+    footer,
+    button,
+    input {
+      border-radius: 16px;
+      background: #fffdf3;
+      border: 0;
+      padding: 10px 14px;
+      color: inherit;
+      font: inherit;
+    }
+    aside,
+    footer,
+    button {
+      box-shadow:
+        0 4px 0 #20545623,
+        0 6px 20px #26506f12;
+    }
+    button {
+      font-weight: bold;
+      cursor: pointer;
+      padding: 9px 13px;
+    }
+    button:hover {
+      background: #ffdf88;
+      transform: translateY(-2px);
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    aside {
+      right: 18px;
+      top: 82px;
+      width: 272px;
+      display: block;
+      padding: 18px;
+      max-height: calc(100vh - 100px);
+      overflow: auto;
+    }
+    h2 {
+      font: bold 23px Georgia;
+      margin: 0 0 10px;
+    }
+    p {
+      margin: 9px 0;
+    }
+    article {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    article span {
+      flex: 1;
+    }
+    aside button,
+    footer button {
+      background: #e2f1e7;
+      box-shadow: none;
+      padding: 7px 11px;
+    }
+    .go {
+      background: #235e58;
+      color: white;
+    }
+    .go:hover {
+      background: #397c70;
+    }
+    #tools {
+      left: 20px;
+      top: 95px;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    #tools button {
+      text-align: left;
+    }
+    footer {
+      bottom: 18px;
+      left: 20px;
+      width: min(620px, 65vw);
+      display: block;
+      padding: 14px 18px;
+    }
+    input {
+      background: #eff2e9;
+      min-width: 0;
+      width: 60px;
+      padding: 8px;
+    }
+    form {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    form input {
+      flex: 1;
+    }
+    b {
+      color: #8e471e;
+    }
+    small {
+      font-size: 13px;
+    }
+    .dot {
+      width: 32px;
+      height: 32px;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #abc;
+    }
+    hr {
+      border: 1px solid #edeadd;
+    }
+  </style>
+  <header>
+    <strong>Thinkle</strong><span id="status"></span
+    ><button id="undo">↶ Terug</button><button id="view">⌗ Bovenaanzicht</button
+    ><button id="zoom">＋</button><button id="out">−</button>
+  </header>
+  <nav id="tools"></nav>
+  <aside id="panel"></aside>
+  <footer>
+    <b>✦ Pip</b>　<span id="say"
+      >Wat wil je vandaag maken? Kies iets links of vertel me je idee!</span
+    >
+    <form id="chat">
+      <input
+        id="idea"
+        placeholder="Bijv. een zwembad van 8 bij 4"
+        maxlength="160"
+      /><button>Stuur ↗</button><button type="button" id="help">Help</button>
+    </form>
+  </footer>
+  <script type="module" src="/game.js"></script>
+</html>
