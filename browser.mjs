@@ -39,6 +39,9 @@ try {
   await p.reload();
   await p.getByText("Zwembad · 8").click();
   await click("Omtrek");
+  assert.doesNotMatch(await p.innerText("#say"), /24 m/);
+  await p.fill("#prediction", "24");
+  await click("Test");
   assert.match(await p.innerText("#say"), /24 m/);
   await click("↶ Terug");
   await p.fill("#idea", "huis");
@@ -47,6 +50,24 @@ try {
   await p.waitForTimeout(300);
   await p.mouse.click(450, 215);
   await click("Plaatsen");
+  for (const [label, correct, wrong] of [
+    ["Oppervlakte", 20, 16],
+    ["Omtrek", 18, 20],
+  ]) {
+    await click(label);
+    const prompt = () => p.innerText("#say");
+    assert.doesNotMatch(await prompt(), /18|20|=/);
+    await click("Kies een aanpak");
+    await click("Help");
+    assert.doesNotMatch(await prompt(), /18|20|=/);
+    await p.fill("#prediction", String(wrong));
+    await click("Test");
+    assert.match(await prompt(), /roze|over/);
+    await p.fill("#prediction", String(correct));
+    await click("Test");
+    assert.match(await prompt(), new RegExp("= " + correct + " m"));
+    await click("Verder bouwen");
+  }
   await click("Help");
   await click("Help");
   assert.match(await p.innerText("#panel"), /5 tegels/);

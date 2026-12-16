@@ -211,7 +211,7 @@ let selected = null,
   counting = false,
   marks = new Set(),
   guide = false,
-  trace = false;
+  investigation = null;
 const current = () => draft || state.items.find((i) => i.id === selected);
 function draw() {
   world.clear();
@@ -271,9 +271,47 @@ function draw() {
       if (kind === "Zwembad" && filled && i % 3 === 0)
         block(a, 0.27, b, 0.52, 0.02, 0.08, "#c5ffff");
     }
-    if (trace && selected === o.id) {
-      for (let a of [0, w]) block(a, 1.62, d / 2, 0.09, 0.09, d, "#f35245");
-      for (let b of [0, d]) block(w / 2, 1.62, b, w, 0.09, 0.09, "#f35245");
+    if (investigation && selected === o.id) {
+      const { border, preview } = investigation;
+      const total = border ? edge(o) : area(o);
+      for (let j = 0; j < total; j++) {
+        const color =
+          preview != null
+            ? j < preview
+              ? "#168783"
+              : "#ffb398"
+            : marks.has(j)
+              ? "#ffc54c"
+              : "#f6ffef";
+        let x = (j % w) + 0.5,
+          z = Math.floor(j / w) + 0.5;
+        const horizontal = j < w || (j >= w + d && j < 2 * w + d);
+        if (border) {
+          if (j < w) {
+            x = j + 0.5;
+            z = 0;
+          } else if (j < w + d) {
+            x = w;
+            z = j - w + 0.5;
+          } else if (j < 2 * w + d) {
+            x = 2 * w + d - j - 0.5;
+            z = d;
+          } else {
+            x = 0;
+            z = total - j - 0.5;
+          }
+        }
+        const unit = block(
+          x,
+          1.65,
+          z,
+          border && !horizontal ? 0.35 : 0.94,
+          0.09,
+          border && horizontal ? 0.35 : 0.94,
+          color,
+        );
+        unit.userData.measure = j;
+      }
     }
   }
   dirty = true;
@@ -282,7 +320,8 @@ function reset() {
   draft = null;
   move = false;
   marks.clear();
-  guide = counting = trace = false;
+  guide = counting = false;
+  investigation = null;
 }
 function commit(o, message, remove = false) {
   history.push(structuredClone(state.items));
@@ -402,17 +441,30 @@ function fill(n) {
 }
 function help() {
   const o = current();
-  if (!o || draft || o.small || o.kind === "Tuin")
+  if (investigation) {
+    const border = investigation.border;
+    if (!investigation.hint++) {
+      return say(
+        border
+          ? "Volg de rand. Klik op elk stukje van één meter."
+          : "Klik op de vakjes in één rij. Hoeveel rijen zie je?",
+      );
+    }
+    investigation.preview = null;
+    marks.clear();
+    for (let i = 0; i < o.w; i++) marks.add(i);
+    draw();
     return say(
-      "Kies links een ontwerp. Met de pijltjestoetsen loop je rond. Klik op je bouwwerk om het aan te passen.",
+      border
+        ? "Eén kant is geel. Welke kanten ontbreken nog?"
+        : "Eén rij is geel. Tel de andere rijen zelf verder.",
     );
+  }
+  if (!o || draft || o.small)
+    return say("Kies een huis, tuin of zwembad om te meten.");
   if (!gaps(o))
     return say(
-      "Binnenin liggen " +
-        area(o) +
-        " vierkante tegels. De rand is " +
-        edge(o) +
-        " meter lang.",
+      "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Kies Oppervlakte of Omtrek.",
     );
   if (!o.n) {
     if (guide) return fill(o.w);
@@ -512,40 +564,112 @@ function render() {
   if (!o.small) {
     add("p", o.w + " × " + o.d + " meter");
     const r = row();
-    btn(r, "Oppervlakte", () => {
-      trace = false;
-      draw();
+    function begin(border) {
+      reset();
+      investigation = { border, preview: null, hint: 0 };
       say(
-        o.w +
-          " × " +
-          o.d +
-          " = " +
-          area(o) +
-          " m². Dat is de ruimte binnen de rand.",
+        border
+          ? "Hoeveel meter lint heb je nodig voor de hele rand?"
+          : "Hoeveel vierkante meters passen binnen de rand?",
       );
-    });
-    btn(r, "Omtrek", () => {
-      trace = true;
-      draw();
-      say(
-        "Volg de rode lijn. " +
-          o.w +
-          " + " +
-          o.d +
-          " + " +
-          o.w +
-          " + " +
-          o.d +
-          " = " +
-          edge(o) +
-          " m.",
+      render();
+    }
+    btn(r, "Oppervlakte", () => begin(false));
+    btn(r, "Omtrek", () => begin(true));
+    if (investigation) {
+      const task = investigation,
+        { border } = task,
+        { w, d } = o;
+      const total = border ? edge(o) : area(o),
+        unit = border ? "m" : "m²";
+      add(
+        "p",
+        border
+          ? "Elk wit stukje is 1 m. Klik de rand rond."
+          : "Elk wit vakje is 1 m². Klik om te tellen.",
       );
-    });
+      const line = row(),
+        input = add("input", "", line);
+      input.type = "number";
+      input.min = 1;
+      input.id = "prediction";
+      input.placeholder = "?";
+      input.setAttribute("aria-label", "Mijn voorspelling");
+      add("span", unit, line);
+      function check() {
+        const n = input.valueAsNumber;
+        if (!Number.isSafeInteger(n) || n < 1)
+          return say("Vul een heel getal groter dan nul in.");
+        task.preview = n;
+        marks.clear();
+        draw();
+        if (n === total) {
+          say(
+            border
+              ? "Precies! De vier kanten samen: " +
+                  [w, d, w, d].join(" + ") +
+                  " = " +
+                  total +
+                  " m."
+              : "Precies! " +
+                  d +
+                  " rijen van " +
+                  w +
+                  " vakjes. " +
+                  d +
+                  " × " +
+                  w +
+                  " = " +
+                  total +
+                  " m².",
+          );
+        } else if (n < total)
+          say(
+            border
+              ? "Het lint komt niet helemaal rond. Bekijk de roze stukjes."
+              : "De roze vakjes zijn nog leeg. Hoeveel heb je nog nodig?",
+          );
+        else
+          say(
+            border
+              ? "Je hebt lint over. Volg de rand nog eens."
+              : "Je hebt meer tegels dan vakjes. Tel eens per rij.",
+          );
+      }
+      btn(line, "Test", check, "go");
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") check();
+      };
+      btn(row(), "Kies een aanpak", (event) => {
+        const choices = row();
+        for (const [label, isBorder] of [
+          [w + " × " + d, false],
+          [[w, d, w, d].join(" + "), true],
+        ]) {
+          btn(choices, label, () =>
+            say(
+              isBorder === border
+                ? "Probeer je aanpak. Welke uitkomst verwacht je?"
+                : border
+                  ? "Daarmee tel je vakjes binnenin. Welke kanten vormen de rand?"
+                  : "Daarmee meet je de rand. Hoe kun je alle rijen tellen?",
+            ),
+          );
+        }
+        event.currentTarget.parentElement.replaceWith(choices);
+      });
+      btn(row(), "Verder bouwen", () => {
+        reset();
+        render();
+        say("Je kunt later verder meten.");
+      });
+      return;
+    }
     if (o.kind !== "Tuin") {
       add("hr", "");
       add("small", o.n + " tegels gelegd · 1 m² per tegel");
       if (gaps(o)) {
-        if (!o.n) {
+        if (!o.n && o.kind === "Zwembad") {
           const claim = o.w === 8 && o.d === 4 ? 50 : area(o);
           btn(row(), "Bekijk Pips idee", () => {
             say(
@@ -627,6 +751,15 @@ renderer.domElement.onclick = (e) => {
     const id = hit.parent.userData.id,
       i = hit.userData.index,
       o = current();
+    if (investigation && id === selected) {
+      const j = hit.userData.measure;
+      if (j == null) return;
+      investigation.preview = null;
+      marks.add(j);
+      draw();
+      say("Geteld: " + marks.size + (investigation.border ? " m" : " m²"));
+      return;
+    }
     if (id === selected && i != null) {
       if (guide && i < o.w) return fill(o.w);
       if (!counting && !guide && i === o.n) return fill(o.n + 1);
