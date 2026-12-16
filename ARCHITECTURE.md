@@ -69,9 +69,15 @@ Each entry binds declarative data to an installed implementation. Example entry 
 
 Resolve parameter types and constraint names against a closed catalogue. Check dependency versions and parent policy before exposing interactions. Bind hooks to deterministic functions. Supply the companion only the eligible subset.
 
-1. Recombine installed parts or change a supported property at runtime. Validate the entire assembly, preview and obtain player confirmation.
+1. Recombine installed parts or change a supported property at runtime. Validate the entire assembly and apply the edit policy below.
 2. For future artwork, stage the file separately. Check moderation, decoded type, dimensions, size, attachment points and renderer compatibility. Publish an immutable local asset reference only after validation. Keep the prior version on failure.
 3. For missing behavior, offer an honest simplification or a parent proposal. A decorative cart cannot carry a rider without a movement capability. Only separately tested software releases can register executable behavior.
+
+## Edit policy and project progress
+
+Apply a small, reversible change immediately when the player explicitly requests it and the target is unambiguous. For example, recolor the selected tiles and show Undo. The server checks the actual change set. Preview layout changes, removals, new assemblies and companion suggestions, then require approval. Clarify ambiguous requests first. Both paths use the same permission, revision, validation and undo checks.
+
+Keep task completion separate from room availability. Persist an exact-coverage goal and the placed tiles. Derive remaining gaps from current geometry on load and after edits. Leaving a task or dismissing a challenge keeps the unfinished floor visible. Movement, furnishing and decoration remain available throughout the room.
 
 ## One edit from request to save
 
@@ -86,7 +92,7 @@ For “Maak dit zwembad groter”, resolve the selection and ask which edge to e
 
 Proposed SQLite records cover profiles and avatars, world snapshots and projects, command receipts and undo history, versioned content manifests, parent settings, usage, proposals, learning events and derived profiles, project summaries and optional conversation history. Keep credentials in a server secret store referenced by configuration. Keep asset blobs outside the web root.
 
-Save each confirmed edit and durable project draft. Show pending saves explicitly. On reconnect load the last committed revision before retrying pending commands. Never depend on a browser close event.
+Save each committed edit and durable project draft. Show pending saves explicitly. On reconnect load the last committed revision before retrying pending commands. Never depend on a browser close event.
 
 Back up a consistent database snapshot with its referenced assets before migrations and on a schedule. Test restore in an isolated directory. Validate versions, references and asset integrity before switching. Preserve the prior save if migration fails. Decide backup retention and deletion propagation before recording child data.
 

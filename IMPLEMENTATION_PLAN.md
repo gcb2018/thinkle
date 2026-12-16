@@ -2,6 +2,10 @@
 
 Proposed sequence and acceptance checks for PRD 0.1. This document describes future work. No prototype results are assumed.
 
+## First playtest priority
+
+The strongest sign of success is **self-initiated investigation when something goes wrong**, even if the player leaves the project unfinished. Look for an uncued action such as measuring, inspecting gaps or trying a revised preview. Record the snag, first action and timing of any prompt. If no snag occurs, record that the behavior was unobserved. Track completion, help and voluntary return separately.
+
 ## First decision
 
 Can the player ask for something new, encounter a relevant puzzle and still want to keep building? Test all three in the pool slice before expanding the catalogue. A reliable calculation alone cannot answer the product question.
@@ -25,7 +29,7 @@ Depends on the PRD and review of the proposed [world model](ARCHITECTURE.md), [c
 
 ## 1 — First playable pool
 
-Depends on slice 0. Build in the following order. Keep each increment playable.
+Depends on slice 0. Offer a genuine choice from the start. Include a movable, resizable house footprint alongside the optional pool and free building. Keep full room construction for slice 2. Build in the following order. Keep each increment playable.
 
 | Increment | Player experience | Acceptance check |
 |---|---|---|
@@ -57,6 +61,17 @@ Depends on validated runtime content and parent review. Add compatible moderated
 
 Consider shops, rides, voice, collaborative play, additional subjects and development automation only after evaluating earlier slices. Multiplayer, a large world, a currency economy and a full curriculum are outside the first release.
 
+## Acceptance scenarios from the product interview
+
+| Slice | Test | Expected result |
+|---|---|---|
+| 1 | Ask for a house, then move and resize its footprint | Preview changes before approval. The pool remains optional |
+| 1 | Request a tile recolor, undo it, then request a resize or removal | Color changes immediately and reversibly. Layout and deletion wait for approval |
+| 1 | Ask the companion to finish the pool floor | Build one row together. Visual completion works without typing a number |
+| 2 | Place 18 tiles on a 20-square bedroom floor | No unsolicited hint before a finish attempt. Help is one click away. Leaving and reloading preserves two gaps and full decorating access |
+| 2 | Try to finish, then guess five more tiles | Companion asks for the shortage before revealing it. Clicking the same gap twice counts once. After filling both gaps, briefly show 18 + 2 = 20 |
+| 3 | Simulate repeated skips across sessions and decline the easier contextual offer | No new invitation until a different project or next session. Requested help still works |
+
 ## Regression strategy
 
 Vitest and Playwright are candidates. Keep the following cases independent of framework choice.
@@ -74,7 +89,7 @@ Run deterministic tests on every change, browser journeys before merging affecte
 
 ## Playtest and decision log
 
-After the safety checks, invite the player to make something she likes. Avoid coaching or requiring a calculation. Offer an ordinary opportunity to stop. Observe what she chooses after the first surprise, whether she checks without a cue and whether she later returns voluntarily. Ask “Wat zou je de volgende keer willen maken?” Accept no answer.
+After the safety checks, invite the player to make something she likes. Run any unchosen pool acceptance cases separately with a tester. Avoid coaching or requiring a calculation. Offer an ordinary opportunity to stop. Observe what she chooses after the first surprise, whether she checks without a cue and whether she later returns voluntarily. Ask “Wat zou je de volgende keer willen maken?” Accept no answer.
 
 Record a short local note with the build, context, observed action, cue, assistance and voluntary next choice. Keep interpretation separate. If the player leaves, distinguish a confusing control from an unwanted interruption before changing difficulty. Compare a later bedroom attempt with the pool and, where useful, an unfamiliar problem. One session cannot establish retention or general thinking skills.
 

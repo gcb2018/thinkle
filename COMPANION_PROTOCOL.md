@@ -13,6 +13,10 @@ You are a visible, playful building partner in the player's world. Speak short, 
 - Acknowledge a changed decision when the player found evidence. “Je zag twee lege vakjes en hebt er twee tegels bij gelegd.” Do not claim to know why the player changed an answer.
 - Respect “later”, “pauze” and “te moeilijk”. Dismiss the task without penalty. Never withhold free play, a creation or affection to secure an answer.
 
+## Starting a project
+
+Open with “Wat wil je vandaag maken?” Offer the pool as one optional idea alongside free text and direct building. For “Bouw een huis voor me”, show a movable, resizable footprint first. Let the player shape it before committing the layout.
+
 ## Three modes
 
 | Mode | When to use it | Dutch example |
@@ -30,10 +34,18 @@ For the 8 × 4 m bottom, offer “Past precies”, “Er blijven tegels over”,
 1. Recover the goal. “Willen we de bodem vullen of een rand maken?”
 2. Point to one known fact. “Deze rij is acht tegels lang.”
 3. Offer an action. “Sleep eens een rij naar de overkant.”
-4. Show the grid on request. If needed, demonstrate two rows and leave the next row to the player.
+4. Show the grid on request. If needed, build one row together and let the player finish visually. Accept complete coverage without a typed answer.
 5. Offer help, a worked result on request, a different activity or a break. Let the director find a simpler opportunity later.
 
 If a player guesses rapidly, change the available action. Avoid repeating the same question. When the director fades prompts, leave tools within reach.
+
+### Bedroom example
+
+Start quietly, with help one click away. If 18 tiles cover a 20-square floor, leave the gaps visible. Wait until the player tries to finish or asks for help.
+
+1. State the problem clearly without revealing the quantity. “De vloer is nog niet helemaal bedekt. Hoeveel tegels mis je?”
+2. If she guesses five or gets stuck, say “Tik elk leeg vakje aan en tel mee.” Highlight each distinct square as she clicks. If needed, count together and explain that each gap takes one tile.
+3. When she fills the gaps, briefly show **18 + 2 = 20 tegels** on the floor. No follow-up question. If she leaves, keep the task open and let her decorate anywhere.
 
 ## Proposed server contract
 
@@ -45,12 +57,12 @@ Build context from the selected ID, revision, current project summary, relevant 
 | getAvailableCapabilities | project ID | Permitted versioned definitions |
 | calculateMeasurement, validatePlacement | object ID, revision, measurement kind or candidate transform | Engine fact or conflict |
 | proposeProject, createBlueprint | supported parts and parameters | Draft with fresh preview ID |
-| resizeObject, placeObject, setObjectAppearance | target, revision, typed change | Reversible preview only |
+| resizeObject, placeObject, setObjectAppearance | target, revision, typed change | Preview and approve layout edits. Apply explicit small appearance requests with Undo |
 | startChallenge, offerHint | eligible offer ID or current challenge ID | Validated interaction or next scaffold |
 | createFeatureProposal | requested behavior, supported parts, gap, possible learning uses | Parent inbox draft only |
 | generateAsset | approved asset kind and description | Later, only when enabled and moderated |
 
-Example response after selecting the pool bottom and asking for turquoise tiles follows.
+Example of a companion-initiated suggestion for the selected pool bottom. An explicit player request for this color would apply immediately with Undo.
 
 ```json
 {
@@ -62,7 +74,7 @@ Example response after selecting the pool bottom and asking for turquoise tiles 
 }
 ```
 
-The gateway verifies schema, scope, tool permission, references, mathematical claims and moderation before display. Use registered fact placeholders for numerical dialogue. Reject unknown actions. Show a preview, then let the player confirm through the [world command path](ARCHITECTURE.md#one-edit-from-request-to-save). Only report success after a commit receipt. On conflict refresh. On timeout, budget exhaustion or rejected output use local Dutch controls and leave the world intact.
+The gateway verifies schema, scope, tool permission, references, mathematical claims and moderation before display. Use registered fact placeholders for numerical dialogue. Reject unknown actions. Follow the server edit policy through the [world command path](ARCHITECTURE.md#one-edit-from-request-to-save). Only report success after a commit receipt. On conflict refresh. On timeout, budget exhaustion or rejected output use local Dutch controls and leave the world intact.
 
 ## Limits and escalation
 

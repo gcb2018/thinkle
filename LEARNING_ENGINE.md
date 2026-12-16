@@ -8,6 +8,16 @@ On a meaningful event such as opening a tile preview, the director reads the [wo
 
 Relaxed, Balanced and Focused are proposed parent presets for frequency, repetition, assistance and verification cues. Test Balanced first. Leave cooldowns and practice minimums open. A skip always returns control. The [companion](COMPANION_PROTOCOL.md) can phrase an invitation. The director owns eligibility and the engine owns the result.
 
+## Confirmed rules for play
+
+Keep practice optional while enforcing physical outcomes at meaningful milestones. An order of 18 tiles leaves two gaps in a 20-square floor. Acknowledge full coverage only when the gaps are filled. A skip leaves the goal open and the entire room usable. Never require a written calculation to finish.
+
+- **First encounter.** If the player requests help finishing the pool, build one row together. Let her complete the rest visually.
+- **Transfer.** Start the bedroom without a prompt. Keep help one click away. Wait for a finish attempt or help request before pointing out incomplete coverage. Ask her to find the shortage first. After another guess or uncertainty, count distinct empty squares interactively. On completion briefly display the actual addition.
+- **Repeated skips.** After several sessions of declining opportunities, offer an easier challenge in an activity she already enjoys. If she declines that offer, suppress further invitations until a different project starts or the next session begins. Keep requested help available. The threshold for repeated skips remains open.
+
+Record whether investigation began before any cue. A guided count demonstrates participation with help. Keep it separate from an independent check. An unfinished task can still contain evidence of independent investigation.
+
 ## Concept map
 
 | Concept | World action | Evidence to look for |
@@ -60,7 +70,7 @@ Proposed first scheduling rule, subject to playtesting:
 
 1. Record concept, context, strategy, assistance actually used, outcome and next eligible date. A single correct answer never establishes mastery.
 2. After independent success, try one less cue next time. Offer retrieval on days 2, 4 and 7 after a day 1 encounter, if play provides a suitable opening. Carry missed opportunities forward without stacking them.
-3. After assisted success, revisit at similar support in another context. After repeated guesses offer a concrete tool or one worked row. A skip supplies no correctness evidence. Respect a break immediately.
+3. After assisted success, keep similar support available on request in the next context. After repeated guesses offer a concrete tool or one worked row. A skip supplies no correctness evidence. Respect a break immediately.
 4. Alternate recall and transfer. Try halves with a pizza, a container, a garden and finally a short unfamiliar prompt connecting 1/2, 0,5 and 50%. Offer feedback after the attempt. Track delayed recall separately from same-session practice.
 
 Occasional confidence choices can guide the next hint. Rapid revisions, help requests and abandonment are ambiguous. Never infer intelligence, diagnosis or mood.
