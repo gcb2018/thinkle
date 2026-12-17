@@ -1,85 +1,128 @@
-export async function connect(headers, status) {
+export async function connect(headers, status, button) {
   const get = async () => {
     const r = await fetch("/save", {
       headers,
       signal: AbortSignal.timeout(6000),
     });
     if (!r.ok) throw Error("Eiland niet beschikbaar");
-    return r.json();
+    return (await r.json()) || { rev: 0, items: [] };
   };
-  let state;
+  button.disabled = true;
+  let remote;
   try {
-    state = (await get()) || { rev: 0, items: [] };
+    remote = await get();
   } catch (e) {
     status.textContent = "Verbinding weg. Herlaad om opnieuw te proberen.";
     throw e;
   }
-  let rev = state.rev,
-    queue = Promise.resolve(),
-    blocked = false,
-    pending = 0;
+
+  // Keep unconfirmed edits across refreshes without mixing two open tabs.
+  const key = "thinkle.pending." + headers["X-Plot"];
+  let backup;
+  try {
+    backup = JSON.parse(sessionStorage.getItem(key));
+  } catch {}
+  const state = backup?.state ?? remote;
+  let confirmed = backup?.confirmed ?? remote.rev;
+  let edits = 0,
+    dirty = false,
+    running = false,
+    conflict = false;
+  function remember() {
+    try {
+      if (dirty)
+        sessionStorage.setItem(key, JSON.stringify({ confirmed, state }));
+      else sessionStorage.removeItem(key);
+    } catch {
+      // The unload warning still protects the tab when storage is unavailable.
+    }
+  }
   window.addEventListener("beforeunload", (event) => {
-    if (pending || blocked) {
+    if (dirty) {
       event.preventDefault();
       event.returnValue = true;
     }
   });
+
   function save() {
-    if (blocked) return;
-    const version = ++rev;
-    const body = JSON.stringify({ ...state, rev: version });
-    pending++;
-    status.textContent = "Opslaan…";
-    queue = queue.then(async () => {
-      if (blocked) return;
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const r = await fetch("/save", {
-            method: "PUT",
-            headers,
-            body,
-            signal: AbortSignal.timeout(6000),
-          });
-          if (
-            r.ok ||
-            (r.status === 409 && JSON.stringify(await get()) === body)
-          ) {
-            pending--;
-            if (!pending) status.textContent = "✓ Opgeslagen";
-            return;
-          }
-          if (
-            r.status === 409 ||
-            r.status === 422 ||
-            r.status === 413 ||
-            r.status === 403
-          ) {
-            blocked = true;
-            status.textContent =
-              r.status === 409
-                ? "Ander tabblad gewijzigd. Herlaad om te vergelijken."
-                : "Niet opgeslagen. Bewaar een kopie.";
-            const button = document.createElement("button");
-            button.textContent = "Kopie";
-            button.onclick = () => {
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(
-                new Blob([JSON.stringify(state)], { type: "application/json" }),
-              );
-              link.download = "eiland.json";
-              link.click();
-              URL.revokeObjectURL(link.href);
-            };
-            status.append(button);
-            return;
-          }
-        } catch {}
-        status.textContent = "Nog niet opgeslagen · opnieuw verbinden…";
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(8000, 500 * 2 ** attempt)),
-        );
-      }
-    });
+    edits++;
+    dirty = true;
+    remember();
+    if (!running && !conflict) flush();
   }
-  return { state, save, revision: () => rev };
+
+  async function flush() {
+    running = true;
+    button.disabled = true;
+    status.textContent = "Opslaan…";
+    try {
+      while (dirty) {
+        const version = edits;
+        const body = JSON.stringify({ ...state, rev: confirmed + 1 });
+        // Retry the same revision if the acknowledgement was lost.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const r = await fetch("/save", {
+              method: "PUT",
+              headers,
+              body,
+              signal: AbortSignal.timeout(6000),
+            });
+            if (
+              r.ok ||
+              (r.status === 409 && JSON.stringify(await get()) === body)
+            ) {
+              confirmed++;
+              dirty = edits !== version;
+              remember();
+              break;
+            }
+            if (r.status === 409) {
+              conflict = true;
+              status.textContent = "Eiland elders gewijzigd. Kies Bewaar.";
+              return;
+            }
+            if ([403, 413, 422].includes(r.status)) {
+              status.textContent = "Niet opgeslagen. Probeer Bewaar.";
+              return;
+            }
+          } catch {}
+          status.textContent = "Nog niet opgeslagen · opnieuw verbinden…";
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.min(8000, 500 * 2 ** attempt)),
+          );
+        }
+      }
+      status.textContent = "✓ Opgeslagen";
+    } finally {
+      running = false;
+      button.disabled = false;
+    }
+  }
+  button.onclick = async () => {
+    if (running) return;
+    if (conflict) {
+      button.disabled = true;
+      try {
+        const latest = await get();
+        if (
+          !confirm(
+            "Dit eiland is ook ergens anders veranderd. Wil je die veranderingen vervangen door het eiland in dit tabblad?",
+          )
+        )
+          return;
+        confirmed = latest.rev;
+        conflict = false;
+      } catch {
+        status.textContent = "Geen verbinding. Probeer Bewaar opnieuw.";
+        return;
+      } finally {
+        button.disabled = false;
+      }
+    }
+    save();
+  };
+  button.disabled = false;
+  if (backup) save();
+  return { state, save, revision: () => edits };
 }

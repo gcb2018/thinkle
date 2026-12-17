@@ -53,12 +53,37 @@ try {
   await click("Eiland");
   await chat("een paars huis 3 bij 3");
   await click("Hoger");
+  await click("Hoger");
   await click("Met dak");
   await p.mouse.click(440, 280);
   await click("Plaatsen");
-  assert.equal((await snapshot()).items[1].floors, 2);
+  assert.equal((await snapshot()).items[1].floors, 3);
   await click("Kijk binnen");
   await click("Toon huis");
+  await click("Trap op");
+  await p.waitForSelector("#floorNav:visible");
+  async function furnishFloor(floor) {
+    await p.locator("#kit").click();
+    assert(await p.locator("#floorNav").isHidden());
+    await click("🛋 Binnen");
+    await click("🪑 Stoel");
+    await click("Plaatsen");
+    const { items } = await snapshot();
+    const chair = items.at(-1);
+    assert.equal(chair.floor, floor);
+    assert.equal(chair.houseId, items[1].id);
+  }
+  await furnishFloor(1);
+  await click("Trap op");
+  await p.waitForSelector('#floorNav:visible:has-text("2e verdieping")');
+  await furnishFloor(2);
+  await click("Trap af");
+  await p.waitForSelector('#floorNav:visible:has-text("1e verdieping")');
+  await click("Trap af");
+  await p.waitForSelector('#floorNav[data-level="0"]', { state: "attached" });
+  assert(await p.locator("#floorNav").isHidden());
+  await p.reload();
+  await p.waitForSelector("body>canvas");
   let interrupted = false;
   await p.route("**/save", async (route) => {
     if (!interrupted && route.request().method() === "PUT") {
@@ -68,11 +93,35 @@ try {
   });
   await chat("bank");
   await click("Draai");
+  // Move the bench away from the bottom step, clear of the house wall.
+  await p.mouse.move(530, 375);
+  await p.mouse.down();
+  await p.mouse.move(530, 520, { steps: 5 });
+  await p.mouse.up();
   await click("Plaatsen");
-  assert.equal((await snapshot()).items[2].rot, 1);
+  const savedItems = (await snapshot()).items;
+  assert.equal(savedItems.at(-1).rot, 1);
+  assert.deepEqual(
+    savedItems.filter((o) => o.kind === "Stoel").map((o) => o.floor),
+    [1, 2],
+  );
   assert(interrupted);
   await p.reload();
   await p.waitForSelector("body>canvas");
+
+  let downloads = 0;
+  p.on("download", () => downloads++);
+  const before = await p.evaluate(
+    async () =>
+      (
+        await (
+          await fetch("/save", { headers: { "X-Plot": localStorage.plot } })
+        ).json()
+      ).rev,
+  );
+  await click("Bewaar");
+  assert.equal((await snapshot()).rev, before + 1);
+  assert.equal(downloads, 0);
   assert.deepEqual(errors, []);
   console.log(
     "PASS compound AI project, undo, discount, perimeter fence, generated pattern, floors and furniture",

@@ -1,3 +1,4 @@
+import { food } from "./math.js";
 import { available } from "./studio.js";
 const $ = (id) => document.getElementById(id);
 export function invitations({ learning, pip, cam, objects, open, start }) {
@@ -51,6 +52,16 @@ export function invitations({ learning, pip, cam, objects, open, start }) {
             (o?.kind || "").toLowerCase() +
             "?",
     };
+    if (food[o?.kind] && o.kind !== "Pizza") {
+      const name = food[o.kind].unit;
+      text.Breuken = "Welke " + name + " mag ik? Zullen we eerlijk delen?";
+      text.Procenten = "Welk percentage van de " + name + " geef je mij?";
+      text.Geld = "Hoeveel kosten de " + name + " samen?";
+      text.Delen = "Delen we de rekening voor de " + name + "?";
+      text.Vermenigvuldigen =
+        "Hoeveel " + name + " hebben we voor alle borden nodig?";
+      text.Korting = "De " + name + " zijn in de aanbieding! Wat betaal je nu?";
+    }
     current = { o, topic };
     $("prompt").textContent = o
       ? text[topic]
@@ -89,7 +100,7 @@ export function invitations({ learning, pip, cam, objects, open, start }) {
       learning.settings.intensity !== "Uit"
     ) {
       next = t + 8000;
-      const list = objects().filter((o) => !o.small || o.kind === "Pizza");
+      const list = objects().filter((o) => !o.small || food[o.kind]);
       for (const o of list) {
         const opt = available(o);
         const choice =
@@ -108,7 +119,7 @@ export function invitations({ learning, pip, cam, objects, open, start }) {
     if (!current) return;
     if (current.placed) return;
     current.placed = true;
-    const v = pip.position.clone().project(cam);
+    const v = pip.getWorldPosition(pip.position.clone()).project(cam);
     bubble.style.left =
       Math.max(138, Math.min(innerWidth - 150, ((v.x + 1) * innerWidth) / 2)) +
       "px";

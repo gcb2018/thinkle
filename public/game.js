@@ -1,16 +1,37 @@
-import { landscape } from "./island.js";
+import { extras } from "./catalog.js";
+import { landscape, wildlife, ambience } from "./island.js";
 import { explore } from "./explore.js";
 import { invitations } from "./invites.js";
-import { elevation, ground } from "./terrain.js";
+import {
+  doorway,
+  elevation,
+  tileTop,
+  storeyHeight,
+  stairRun,
+  stairLane,
+  walkingMap,
+  localSize,
+  localPoint,
+} from "./terrain.js";
 import { connect } from "./storage.js";
 import { director } from "./director.js";
 import { feedback } from "./feedback.js";
 import { activity, available } from "./studio.js";
-import { decorate, design, wardrobe, stamp } from "./creative.js";
+import { poolWater, decorate, design, wardrobe, stamp } from "./creative.js";
 import { parse, additions, projectFor } from "./companion.js";
 import { kinds } from "./safety.js";
 import * as T from "./three.module.js";
-import { area, edge, gaps, fits } from "./math.js";
+import {
+  area,
+  edge,
+  gaps,
+  food,
+  partsCount,
+  placementProblem,
+  carryItem,
+  resizePlot,
+  turnItem,
+} from "./math.js";
 const $ = (id) => document.getElementById(id),
   say = (s) => ($("say").textContent = s);
 const headers = {
@@ -19,11 +40,16 @@ const headers = {
     (x) => x.toString(16).padStart(2, "0"),
   ).join("")),
 };
-const { state, save, revision } = await connect(headers, $("status"));
+const { state, save, revision } = await connect(
+  headers,
+  $("status"),
+  $("saveIsland"),
+);
 const learning = await director(headers);
 state.version = 1;
 state.look ??= { shirt: 0, style: 0, skin: 0, hair: 0, hat: 0 };
-let studio = null,
+let friend = null,
+  studio = null,
   closet = false,
   project = null,
   openActivity = null;
@@ -49,8 +75,18 @@ const base = new T.Group(),
   world = new T.Group();
 scene.add(base, world);
 const box = new T.BoxGeometry(),
+  ring = new T.TorusGeometry(0.114, 0.058, 8, 16),
   ball = new T.SphereGeometry(0.5, 12, 9),
   mats = new Map();
+mats.set(
+  "tankWater",
+  new T.MeshBasicMaterial({
+    color: "#45d5ff",
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+  }),
+);
 function shape(parent, x, y, z, w, h, d, c, geo = box) {
   if (!mats.has(c))
     mats.set(c, new T.MeshStandardMaterial({ color: c, flatShading: true }));
@@ -77,28 +113,65 @@ function tree(g, x, z, y = 0) {
       ball,
     );
 }
+ambience($("sound"));
 const island = landscape(base);
+const paths = walkingMap(island.trees);
+const animals = wildlife(scene, shape, ball, paths);
+island.clearPlots(state.items);
+paths.rebuild(state.items);
 const hero = new T.Group(),
   pip = new T.Group();
 scene.add(hero, pip);
 hero.position.set(9, 0, 11.4);
+const head = new T.Group();
+head.position.set(0, 0.76, 0.32);
+pip.add(head);
 for (let a of [-1, 1]) {
-  shape(pip, a * 0.13, 0.02, 0.31, 0.078, 0.115, 0.08, "#342843", ball);
-  shape(pip, a * 0.24, 0.34, 0, 0.21, 0.37, 0.2, "#ff9b37", ball);
+  shape(head, a * 0.13, 0.02, 0.31, 0.078, 0.115, 0.08, "#342843", ball);
+  shape(head, a * 0.24, 0.34, 0, 0.21, 0.37, 0.2, "#ff9b37", ball);
 }
-shape(pip, 0, 0, 0, 0.84, 0.74, 0.66, "#ffbe34", ball);
-shape(pip, 0, -0.08, 0.34, 0.15, 0.09, 0.13, "#ec7840", ball);
+shape(head, 0, 0, 0, 0.84, 0.74, 0.66, "#ffbe34", ball);
+shape(head, 0, -0.08, 0.34, 0.15, 0.09, 0.13, "#ec7840", ball);
+shape(pip, 0, 0.42, -0.06, 0.59, 0.54, 0.96, "#ffae32", ball);
+const tail = new T.Group();
+tail.position.set(0, 0.42, -0.44);
+pip.add(tail);
+shape(tail, 0, 0.19, -0.16, 0.14, 0.61, 0.15, "#ff9432", ball).rotation.x =
+  -0.65;
+shape(tail, 0, 0.44, -0.33, 0.15, 0.25, 0.15, "#fff1c2", ball);
+const legs = [];
+for (const side of [-1, 1]) {
+  for (const end of [-1, 1]) {
+    const leg = new T.Group();
+    leg.position.set(side * 0.17, 0.34, end * 0.27 - 0.06);
+    pip.add(leg);
+    shape(leg, 0, -0.14, 0, 0.17, 0.36, 0.18, "#ff9432", ball);
+    shape(leg, 0, -0.26, 0.03, 0.2, 0.16, 0.24, "#fff1c2", ball);
+    legs.push({ leg, phase: side * end });
+  }
+}
+function walkPip(swing, swimming = false) {
+  for (const { leg, phase } of legs) {
+    leg.rotation.x = swimming
+      ? -0.5 + phase * swing * 0.95
+      : phase * swing * 0.58;
+    leg.rotation.z = swimming ? Math.sign(leg.position.x) * 0.45 : 0;
+  }
+  head.position.y = swimming ? 0.83 : 0.76;
+  tail.rotation.z = 0.22 + swing * 0.32;
+}
 let cutaway = null,
   focusOn = null;
 const prompts = invitations({
   learning,
-  pip,
+  pip: head,
   cam,
   start,
   objects: () => {
     const p = hero.position;
     const dist = (o) => Math.hypot(o.x + o.w / 2 - p.x, o.z + o.d / 2 - p.z);
     return state.items
+      .filter(onCurrentFloor)
       .filter((o) => o.id === selected || dist(o) < 18)
       .sort((a, b) =>
         a.id === selected ? -1 : b.id === selected ? 1 : dist(a) - dist(b),
@@ -112,53 +185,104 @@ const prompts = invitations({
     openActivity(t);
   },
 });
+const water = poolWater(T);
+const upperFloors = [],
+  motions = [];
 const controls = explore({
   hero,
   pip,
+  walkPip,
+  paths,
   scene,
   cam,
   renderer,
   island,
   say,
+  canClimb: () => !draft && !studio && !investigation,
+  onFloorChange() {
+    reset();
+    focusOn = null;
+    cutaway = null;
+    selected = null;
+    render();
+  },
   follow: () =>
     focusOn
       ? {
           x: focusOn.x + focusOn.w / 2,
-          y: elevation(focusOn.x, focusOn.z),
+          y:
+            elevation(focusOn.x, focusOn.z) +
+            (focusOn.floor || 0) * storeyHeight,
           z: focusOn.z + focusOn.d / 2,
         }
       : null,
+  beginDrag(e) {
+    if (!move || !draft) return;
+    const item = draft;
+    const start = groundPoint(e);
+    if (!start) return;
+    const group = world.children.find((g) => g.userData.id === item.id);
+    const grabbed =
+      group &&
+      ray.intersectObject(group, true).some((hit) => hit.object.visible);
+    const offsetX = grabbed ? start.x - item.x : item.w / 2;
+    const offsetZ = grabbed ? start.z - item.z : item.d / 2;
+    controls.stop();
+    return (event) => {
+      if (draft !== item || !move) return;
+      const point = groundPoint(event);
+      if (point) positionDraft(point, offsetX, offsetZ);
+    };
+  },
   onWalk: () => {
+    if (selected === cutaway) cutaway = null;
     if (focusOn) {
       focusOn = null;
       controls.setZoom(1);
     }
-    if (!draft && !investigation && !studio && (selected || closet)) {
+    if (!draft && !investigation && !studio && (selected || closet || friend)) {
       reset();
       selected = null;
       render();
     }
   },
-  onIdle: (active, t) =>
+  onIdle: (active, t) => {
+    water.update(t);
+    for (const animate of motions) animate(t);
+    animals.update(t, hero.position, state.items, friend);
+    const { x, z } = hero.position;
+    for (const { house, meshes } of upperFloors) {
+      const inside =
+        x >= house.x &&
+        x <= house.x + house.w &&
+        z >= house.z &&
+        z <= house.z + house.d;
+      const floor = controls.level(house);
+      for (const mesh of meshes)
+        mesh.visible = !inside || (mesh.userData.level ?? Infinity) <= floor;
+    }
     prompts.idle(
       active ||
         draft ||
         studio ||
         closet ||
+        friend ||
         investigation ||
         document.hidden ||
         document.activeElement?.tagName === "INPUT" ||
         !$("tools").hidden ||
         $("panel").querySelector("details[open]"),
       t,
-    ),
+    );
+  },
 });
 const toggleTools = (show) => {
+  if (show) buildMenu();
   $("tools").hidden = !show;
   $("kit").setAttribute("aria-expanded", String(show));
 };
 $("kit").onclick = () => toggleTools($("tools").hidden);
-$("tools").addEventListener("click", () => toggleTools(false));
+
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#invite")) prompts.busy();
   if (!e.target.closest("#tools,#kit")) toggleTools(false);
@@ -187,45 +311,154 @@ let selected = null,
 const current = () => draft || state.items.find((i) => i.id === selected);
 const decals = new Map(),
   plane = new T.PlaneGeometry(0.84, 0.84);
+// Render the target cells over the model so even a roof cannot hide them.
+const grid = new T.InstancedMesh(
+  new T.PlaneGeometry(0.92, 0.92),
+  new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+    depthTest: false,
+  }),
+  16 * 14,
+);
+grid.frustumCulled = false;
+grid.renderOrder = 10;
+scene.add(grid);
+function onCurrentFloor(o) {
+  return o.floor
+    ? controls.level({ id: o.houseId }) === o.floor
+    : !controls.upstairs();
+}
+function showTarget() {
+  grid.visible = !!(move && draft);
+  if (!grid.visible) return;
+  const blocked = [draft, ...additions(draft, project)].some((part) =>
+    placementProblem(part, state.items, island.trees),
+  );
+  grid.material.color.set(blocked ? "#ff2345" : "#39ff90");
+  const matrix = new T.Matrix4().makeRotationX(-Math.PI / 2);
+  grid.count = 0;
+  for (let x = draft.x; x < draft.x + draft.w; x++)
+    for (let z = draft.z; z < draft.z + draft.d; z++)
+      grid.setMatrixAt(
+        grid.count++,
+        matrix.setPosition(
+          x + 0.5,
+          elevation(x + 0.5, z + 0.5) +
+            tileTop +
+            0.02 +
+            (draft.floor || 0) * storeyHeight,
+          z + 0.5,
+        ),
+      );
+  grid.instanceMatrix.needsUpdate = true;
+}
 function draw() {
+  controls.checkHouse(state.items);
+  island.clearPlots(
+    state.items.filter((i) => !i.floor),
+    draft?.origin,
+  );
+  showTarget();
   const activeSeeds = new Set();
 
+  motions.length = 0;
+  upperFloors.length = 0;
   world.clear();
+  const preview = draft ? [draft, ...additions(draft, project)] : [];
   for (const o of [
     ...state.items.filter((i) => i.id !== draft?.id),
-    ...(draft ? [draft, ...additions(draft, project)] : []),
+    ...preview,
   ]) {
-    const { x, z, w, d, kind, color } = o,
+    if (o.floor && !onCurrentFloor(o)) continue;
+    const { x, z, kind, color } = o,
+      { w, d } = localSize(o),
       g = new T.Group();
-    g.position.set(x, elevation(x + w / 2, z + d / 2), z);
+    const cx = x + o.w / 2,
+      cz = z + o.d / 2;
+    g.position.set(cx, elevation(cx, cz) + (o.floor || 0) * storeyHeight, cz);
+    g.rotation.y = (-(o.rot || 0) * Math.PI) / 2;
+    if (
+      o.small &&
+      kind !== "Pad" &&
+      state.items.some(
+        (h) =>
+          h.kind === "Huis" &&
+          x <= h.x + h.w &&
+          x + o.w >= h.x &&
+          z <= h.z + h.d &&
+          z + o.d >= h.z,
+      )
+    ) {
+      // Leave space for the wall thickness and projecting window frames.
+      g.scale.set((w - 0.26) / w, 1, (d - 0.26) / d);
+    }
+    g.translateX((-w * g.scale.x) / 2);
+    g.translateZ((-d * g.scale.z) / 2);
     world.add(g);
     g.userData.id = o.id;
+    g.userData.floor = o.floor;
     const block = (...a) => shape(g, ...a);
     const rim =
-      o === draft && !fits(o, state.items)
+      preview.includes(o) && placementProblem(o, state.items, island.trees)
         ? "#f44"
         : o.id === selected
           ? "#ffba29"
           : "#fff4d8";
     if (o.pattern === "bloem") activeSeeds.add(o.design);
-    const y = o.small ? 0.48 : 0.1;
-    block(w / 2, y, d / 2, w + 0.14, 0.14, d + 0.14, rim);
+    const y = tileTop - 0.16;
+    block(w / 2, y - 0.02, d / 2, w + 0.14, 0.16, d + 0.14, rim);
     if (kind === "Boom") {
-      tree(g, 0.5, 0.5, y);
+      if (!island.transplant(o.origin, block)) tree(g, 0.5, 0.5, y);
       continue;
     }
+    if (kind === "Zwembad")
+      water.draw(
+        g,
+        block,
+        w,
+        d,
+        rim,
+        !(selected === o.id && (studio || investigation || counting || guide)),
+      );
+    const firstUpper = g.children.length;
     const measuring = selected === o.id && (studio || investigation);
+    const model = { ...o, w, d };
     if (
       decorate(
         measuring || cutaway === o.id
-          ? { ...o, floors: 1, parts: studio ? [...marks] : o.parts }
-          : o,
+          ? { ...model, floors: 1, parts: studio ? [...marks] : o.parts }
+          : model,
         block,
         ball,
+        ring,
+        motions,
       )
     )
       continue;
     if (o.fence && !measuring) {
+      const flower = (x, z) => {
+        block(x, 0.55, z, 0.05, 0.6, 0.05, "#459453");
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 0.4;
+          block(
+            x + 0.115 * Math.sin(a),
+            0.89 + 0.115 * Math.cos(a),
+            z,
+            0.17,
+            0.17,
+            0.17,
+            "#ff78ae",
+            ball,
+          );
+        }
+        block(x, 0.89, z, 0.21, 0.21, 0.21, "#ffd450", ball);
+      };
+      for (let x = 0.5; x < w; x += 2)
+        for (const z of [0.12, d - 0.12]) flower(x, z);
+      for (let z = 1.5; z < d - 1; z += 2)
+        for (const x of [0.12, w - 0.12]) flower(x, z);
       for (const h of [0.35, 0.68]) {
         for (const x of [0, w]) block(x, h, d / 2, 0.095, 0.105, d, "#fff7dd");
         for (const z of [0, d]) block(w / 2, h, z, w, 0.105, 0.095, "#fff7dd");
@@ -237,7 +470,7 @@ function draw() {
     }
     if (kind === "Huis") {
       if (!measuring && cutaway !== o.id && o.roof) {
-        const height = 1.52 * (o.floors || 1);
+        const height = storeyHeight * (o.floors || 1);
         for (let j = 0; j < 5; j++)
           block(
             w / 2,
@@ -250,13 +483,91 @@ function draw() {
           );
         block(w * 0.75, height + 1, d * 0.4, 0.47, 0.89, 0.52, "#965937");
       }
-      block(0.09, 0.81, d / 2, 0.11, 1.34, 0.83, "#b57644");
-      block(0.16, 0.76, d / 2 + 0.24, 0.1, 0.1, 0.1, "#ffec69");
-
-      block(w / 2, 0.82, 0, w, 1.45, 0.14, "#ffe0b6");
-      block(0, 0.82, d / 2, 0.14, 1.45, d, "#ffe0b6");
+      if (g.children.length > firstUpper)
+        upperFloors.push({ house: o, meshes: g.children.slice(firstUpper) });
+      if (!measuring && o.floors > 1) {
+        const steps = [];
+        for (let level = 0; level < o.floors - 1; level++) {
+          const run = stairRun(d);
+          for (let i = 0; i < 11; i++) {
+            const t = (i + 0.5) / 11;
+            const z = 0.5 + run * (level % 2 ? t : 1 - t);
+            const y = tileTop + (level + (i + 1) / 11) * storeyHeight;
+            const step = block(
+              stairLane(w, level),
+              y - 0.13,
+              z,
+              0.88,
+              0.26,
+              run / 11 + 0.012,
+              level === 1
+                ? i % 2
+                  ? "#307d85"
+                  : "#70c8c0"
+                : i % 2
+                  ? "#b76a40"
+                  : "#e6a866",
+            );
+            step.userData.stairs = level;
+            steps.push({ level, step });
+          }
+        }
+        motions.push(() => {
+          const active = controls.level(o);
+          for (const { level, step } of steps)
+            step.visible = level === active || level === active - 1;
+        });
+      }
+      const mid = 0.08 + storeyHeight / 2;
+      block(w / 2, mid, 0, w, storeyHeight, 0.14, "#ffe0b6");
+      const { start, end } = doorway(d);
+      if (start > 0)
+        block(0, mid, start / 2, 0.14, storeyHeight, start, "#ffe0b6");
+      if (end < d)
+        block(0, mid, (end + d) / 2, 0.14, storeyHeight, d - end, "#ffe0b6");
+      for (const edge of [start, end])
+        block(0, 1.34, edge, 0.19, 2.36, 0.11, "#b57644");
+      block(
+        0,
+        2.52,
+        (start + end) / 2,
+        0.19,
+        0.12,
+        end - start + 0.11,
+        "#b57644",
+      );
+      block(
+        0,
+        (2.58 + storeyHeight + 0.08) / 2,
+        (start + end) / 2,
+        0.14,
+        storeyHeight + 0.08 - 2.58,
+        end - start,
+        "#ffe0b6",
+      );
+      // Sliding door rests against the wall when open.
+      const width = o.doorClosed
+        ? end - start
+        : Math.min(end - start, Math.max(0.13, d - end));
+      const center = o.doorClosed ? (start + end) / 2 : end + width / 2;
+      {
+        const door = block(-0.11, 1.35, center, 0.085, 2.2, width, "#ac683b");
+        door.userData.door = true;
+        for (const side of [-1, 1]) {
+          const knob = block(
+            -0.11 + side * 0.065,
+            1.3,
+            center - width * 0.34,
+            0.075,
+            0.22,
+            0.08,
+            "#ffcf50",
+          );
+          knob.userData.door = true;
+        }
+      }
       for (let j = 1; j < w; j += 2)
-        block(j, 1, 0.08, 0.92, 0.78, 0.08, "#78bfde");
+        block(j, 1.65, 0.08, 0.92, 1.15, 0.08, "#78bfde");
     }
     for (let i = 0; i < area(o); i++) {
       const a = (i % w) + 0.5,
@@ -277,7 +588,9 @@ function draw() {
             ? color
             : guide && o.id === selected && i < w
               ? "#ffdf87"
-              : "#d1b592";
+              : kind === "Zwembad"
+                ? "#a4cdd7"
+                : "#d1b592";
       const tile = block(a, y + 0.11, b, 0.94, 0.1, 0.94, c);
       tile.userData.index = i;
       if (!measuring && o.pattern === "bloem" && filled) {
@@ -288,11 +601,9 @@ function draw() {
         mesh.userData.index = i;
         g.add(mesh);
       }
-      if (!measuring) design(o, i, a, b, block, ball);
+      if (!measuring) design(model, i, a, b, block, ball);
       if (studio && selected === o.id && marks.has(i))
-        design({ ...o, parts: [i] }, i, a, b, block, ball);
-      if (kind === "Zwembad" && filled && i % 3 === 0)
-        block(a, 0.27, b, 0.52, 0.02, 0.08, "#c5ffff");
+        design({ ...model, parts: [i] }, i, a, b, block, ball);
     }
     if (investigation && selected === o.id) {
       const { border, preview } = investigation;
@@ -326,10 +637,10 @@ function draw() {
         }
         const unit = block(
           x,
-          1.65,
+          tileTop + 0.012,
           z,
           border && !horizontal ? 0.35 : 0.94,
-          0.09,
+          0.024,
           border && horizontal ? 0.35 : 0.94,
           color,
         );
@@ -343,9 +654,10 @@ function draw() {
       m.dispose();
       decals.delete(seed);
     }
-  island.clearPlots([...state.items, ...(draft ? [draft] : [])]);
+  paths.rebuild(state.items);
 }
 function reset() {
+  friend = null;
   $("feedback").hidden = true;
   project = null;
   openActivity = null;
@@ -359,15 +671,46 @@ function reset() {
   guide = counting = false;
   investigation = null;
 }
+function resizeDraft(w, d) {
+  const original = state.items.find((i) => i.id === draft.id) || draft;
+  Object.assign(draft, resizePlot(original, w, d, draft.rot));
+}
+function beginResize(o) {
+  controls.stop();
+  reset();
+  selected = o.id;
+  draft = { ...o };
+  focusOn = draft;
+  controls.setZoom(1);
+  say(
+    "Pas de breedte en lengte aan. Kies Bewaren om het formaat te veranderen.",
+  );
+}
+function cancelDraft() {
+  const original = state.items.find((i) => i.id === draft.id);
+  if (focusOn === draft) focusOn = original || null;
+  reset();
+  selected = original?.id ?? null;
+  say("Er is niets veranderd.");
+  render();
+}
 function commit(o, message, remove = false) {
   history.push(structuredClone(state.items));
   if (history.length > 60) history.shift();
-  state.items = state.items.filter((b) => b.id !== o.id);
+  const before = state.items.find((i) => i.id === o.id);
+  state.items = state.items.filter(
+    (b) => b.id !== o.id && !(remove && b.houseId === o.id),
+  );
+  if (!remove && before && o.kind === "Huis")
+    state.items = state.items.map((i) =>
+      i.houseId === o.id ? carryItem(i, before, o) : i,
+    );
   if (!remove) {
-    if (o.parts)
-      o.parts = o.parts.filter((i) => i < (o.kind === "Pizza" ? 10 : area(o)));
+    if (o.parts) o.parts = o.parts.filter((i) => i < partsCount(o));
     state.items.push({ ...o }, ...additions(o, project));
   }
+  if (focusOn?.id === o.id)
+    focusOn = remove ? null : state.items.find((i) => i.id === o.id);
   selected = remove ? null : o.id;
   reset();
   if (!remove) prompts.soon();
@@ -376,14 +719,11 @@ function commit(o, message, remove = false) {
   render();
 }
 $("undo").onclick = () => {
-  if (draft) {
-    reset();
-    selected = null;
-    render();
-    return;
-  }
+  if (draft) return cancelDraft();
   if (!history.length) return say("Er is nog niets om terug te draaien.");
+  controls.stop();
   state.items = history.pop();
+  if (focusOn) focusOn = state.items.find((i) => i.id === focusOn.id) ?? null;
   reset();
   if (!current()) selected = null;
   save();
@@ -402,16 +742,19 @@ function start(kind, w, d, color, pattern) {
   reset();
   const small = kinds.indexOf(kind) > 2;
   w = small
-    ? ["Bank", "Pizza", "Tafel"].includes(kind)
+    ? food[kind] || ["Bank", "Tafel"].includes(kind)
       ? 2
       : 1
     : Math.max(1, Math.min(16, w || (kind === "Zwembad" ? 8 : 5)));
   d = small
-    ? ["Pizza", "Bed", "Tafel"].includes(kind)
+    ? food[kind] || ["Bed", "Tafel"].includes(kind)
       ? 2
       : 1
     : Math.max(1, Math.min(14, d || 4));
+  w = extras[kind]?.w ?? w;
+  d = extras[kind]?.d ?? d;
   selected = Date.now();
+  while (state.items.some((item) => item.id === selected)) selected++;
   draft = {
     id: selected,
     pattern,
@@ -436,10 +779,38 @@ function start(kind, w, d, color, pattern) {
         colors.geel,
         colors.paars,
         colors.turquoise,
-      ][kinds.indexOf(kind)],
+      ][kinds.indexOf(kind)] ||
+      Object.values(colors)[kinds.indexOf(kind) % Object.keys(colors).length],
   };
+  if (controls.upstairs()) {
+    Object.assign(draft, controls.location());
+    const house = state.items.find((h) => h.id === draft.houseId);
+    // Start on a free tile instead of on the stair landing.
+    if (small) {
+      let best = Infinity;
+      for (let x = house.x; x <= house.x + house.w - w; x++)
+        for (let z = house.z; z <= house.z + house.d - d; z++) {
+          const distance = Math.hypot(
+            x + w / 2 - hero.position.x,
+            z + d / 2 - hero.position.z,
+          );
+          if (
+            distance < best &&
+            !placementProblem({ ...draft, x, z }, state.items, island.trees)
+          ) {
+            best = distance;
+            draft.x = x;
+            draft.z = z;
+          }
+        }
+    }
+  }
   move = true;
-  say("Klik op vlak gras of sneeuw om te bouwen. Kies daarna Plaatsen.");
+  say(
+    draft.floor
+      ? "Sleep of tik op deze verdieping. Kies daarna Plaatsen."
+      : "Klik op vlak gras of sneeuw om te bouwen. Kies daarna Plaatsen.",
+  );
   render();
 }
 function btn(parent, label, fn, cls = "") {
@@ -450,19 +821,101 @@ function btn(parent, label, fn, cls = "") {
   parent.append(el);
   return el;
 }
-btn($("tools"), "✿ Kleding", () => {
-  reset();
-  closet = true;
-  selected = null;
-  render();
-});
-kinds.forEach((k, i) =>
-  btn(
-    $("tools"),
-    ["≈", "⌂", "❀", "♣", "▰", "▦", "◕", "☀", "▤", "▥"][i] + "  " + k,
-    () => start(k),
-  ),
-);
+const categories = {
+  "🏡 Buiten": {
+    Bouwen: ["Huis", "Zwembad", "Tuin", "Bloemenhek", "Boom", "Pad"],
+    Tuinspullen: [
+      "Parasol",
+      "Parkbank",
+      "Fontein",
+      "Vogelhuisje",
+      "Zonnebloem",
+      "Cactus",
+    ],
+    Spelen: ["Tent", "Kampvuur", "Voetbaldoel", "Zandbak"],
+  },
+  "🛋 Binnen": {
+    Wonen: ["Bank", "Bed", "Tafel", "Stoel", "Fauteuil", "Bureau"],
+    Inrichting: [
+      "Boekenkast",
+      "Televisie",
+      "Kaptafel",
+      "Kattenmand",
+      "Badkuip",
+    ],
+    Keuken: [
+      "Koelkast",
+      "Fornuis",
+      "Magnetron",
+      "Vaatwasser",
+      "Broodrooster",
+      "Blender",
+      "Koffiezetapparaat",
+    ],
+    Wasruimte: ["Wasmachine", "Droger", "Wasmand", "Strijkplank"],
+  },
+  "✨ Accessoires": {
+    Spullen: [
+      "Lamp",
+      "Kleding",
+      "Kamerplant",
+      "Bloemenvaas",
+      "Aquarium",
+      "Spiegel",
+    ],
+    Hobby: ["Klok", "Teddybeer", "Gitaar", "Speelgoedkist"],
+  },
+  "🍽 Eten": {
+    Lekkers: ["Pizza", "Koekjes", "Cupcakes", "Donuts", "IJsjes", "Macarons"],
+    Fruit: ["Appels", "Peren", "Aardbeien", "Watermeloen"],
+    Eten: ["Hamburgers", "Broodjes", "Sushi", "Pannenkoeken"],
+  },
+};
+function buildMenu(category, tab) {
+  const menu = $("tools");
+  menu.replaceChildren();
+  if (!category) {
+    for (const name of Object.keys(categories))
+      btn(menu, name, () => buildMenu(name));
+  } else {
+    btn(menu, "‹ Alle groepen", () => buildMenu()).style.gridColumn = "1 / -1";
+    const groups = categories[category];
+    tab ??= Object.keys(groups)[0];
+    const tabs = document.createElement("div");
+    tabs.className = "groups";
+    menu.append(tabs);
+    for (const group of Object.keys(groups)) {
+      const option = btn(tabs, group, () => buildMenu(category, group));
+      option.setAttribute("aria-pressed", String(group === tab));
+    }
+    for (const k of groups[tab]) {
+      const icon =
+        extras[k]?.icon ||
+        food[k]?.icon ||
+        {
+          Huis: "⌂",
+          Zwembad: "≈",
+          Tuin: "❀",
+          Boom: "♣",
+          Pad: "▦",
+          Bank: "▰",
+          Bed: "▤",
+          Tafel: "▥",
+          Lamp: "☀",
+          Kleding: "✿",
+        }[k];
+      btn(menu, icon + " " + k, () => {
+        toggleTools(false);
+        if (k !== "Kleding") return start(k);
+        reset();
+        closet = true;
+        selected = null;
+        render();
+      });
+    }
+  }
+  if (!$("tools").hidden) menu.firstElementChild.focus();
+}
 function paint(c) {
   let o = current();
   if (!o || o.kind === "Boom")
@@ -534,7 +987,7 @@ function help() {
     }
     investigation.preview = null;
     marks.clear();
-    for (let i = 0; i < o.w; i++) marks.add(i);
+    for (let i = 0; i < localSize(o).w; i++) marks.add(i);
     draw();
     return say(
       border
@@ -550,7 +1003,7 @@ function help() {
     );
   if (!o.n) {
     cutaway = selected;
-    if (guide) return fill(o.w);
+    if (guide) return fill(localSize(o).w);
     guide = true;
     say(
       "De gouden vakjes vormen één rij. Klik op een gouden vakje om samen die rij te leggen.",
@@ -576,6 +1029,79 @@ function render() {
     return a;
   };
   const row = () => add("article", "");
+  if (friend) {
+    const rabbit = friend.rabbit;
+    add("h2", rabbit ? "🐰 Roos het konijn" : "🐦 Rikki het roodborstje");
+    const line = add("p", "");
+    const choices = row();
+    const speak = (text) => {
+      line.textContent = text;
+      say(text);
+      choices.replaceChildren();
+    };
+    function question() {
+      const a = 2 + Math.floor(Math.random() * 6),
+        b = 2 + Math.floor(Math.random() * 4);
+      const total = rabbit ? a + b : a * b;
+      speak(
+        rabbit
+          ? "Ik vond " +
+              a +
+              " wortels bij de boom en nog " +
+              b +
+              " bij het pad. Hoeveel heb ik er samen?"
+          : "Ik verzamel " +
+              a +
+              " takjes per vlucht. Hoeveel takjes heb ik na " +
+              b +
+              " vluchten?",
+      );
+      const first = total - Math.floor(Math.random() * 3);
+      for (let n = first; n < first + 3; n++)
+        btn(choices, String(n), () => {
+          if (n !== total) {
+            say(
+              rabbit
+                ? "Begin bij " + a + " en tel er " + b + " bij."
+                : "Tel " + b + " groepjes van " + a + ".",
+            );
+            flash(false, "Probeer het nog eens!");
+            return;
+          }
+          flash(true, "Goed zo!");
+          speak(
+            (rabbit ? "Wat een oogst! " : "Mijn nest groeit! ") +
+              a +
+              (rabbit ? " + " : " × ") +
+              b +
+              " = " +
+              total +
+              ". Dank je wel!",
+          );
+          btn(choices, "Nog eentje", question);
+        });
+    }
+    speak(
+      rabbit
+        ? "Hoi! Ik ben Roos. Ik zoek wortels voor mijn familie. Tel je mee?"
+        : "Tjilp! Ik ben Rikki. Ik bouw een nestje. Help je me rekenen?",
+    );
+    btn(choices, "Ja, leuk!", question);
+    btn(choices, "Vertel eens", () => {
+      speak(
+        rabbit
+          ? "Mijn oren draaien alle kanten op. Zo hoor ik zelfs een blaadje vallen! Zullen we mijn wortels tellen?"
+          : "Ik zing al voordat de zon opkomt. Wil je weten hoeveel takjes ik naar mijn nest breng?",
+      );
+      btn(choices, "Ja, leuk!", question);
+    });
+    btn(p, "Tot ziens", () => {
+      reset();
+      render();
+      say("Tot de volgende keer!");
+    });
+    return;
+  }
   if (closet) {
     add("h2", "Kledingkast");
     for (const [k, title] of Object.entries({
@@ -608,14 +1134,17 @@ function render() {
   if (!o) {
     add("p", "Loop met de pijltjestoetsen of klik op je bestemming.");
     add("small", "Sleep om rond te kijken. Scroll om in te zoomen.");
-    add("p", "Open de kaart om het bos, het meer en de berg te verkennen.");
+    add(
+      "p",
+      "Zwem in het meer of de zee. Klik op een konijn of roodborstje om te praten.",
+    );
     add("small", "Eiland " + headers["X-Plot"].slice(0, 6));
     const ideas = add("details", "");
     add("summary", "Ideeën van Pip", ideas);
     for (const key of ["feest", "salon", "strand", "tuinfeest"])
       btn(ideas, projectFor(key).title, () => startProject(key));
     if (state.items.length) add("hr", "");
-    for (const b of state.items.slice().reverse())
+    for (const b of state.items.filter(onCurrentFloor).reverse())
       btn(
         row(),
         b.kind + " · " + b.w + " × " + b.d + (gaps(b) ? " · bezig" : ""),
@@ -628,19 +1157,23 @@ function render() {
       );
     return;
   }
+  const resizing = draft && !move;
   if (draft && !o.small) {
+    if (resizing) add("strong", "Formaat aanpassen");
     for (const [k, name, max] of [
-      ["w", "Breedte", 16],
-      ["d", "Lengte", 14],
+      ["w", "Breedte", o.rot % 2 ? 14 : 16],
+      ["d", "Lengte", o.rot % 2 ? 16 : 14],
     ]) {
       const r = row();
       add("span", name + " " + o[k] + " m", r);
-      for (const i of [-1, 1])
-        btn(r, i < 0 ? "−" : "+", () => {
-          o[k] = Math.max(1, Math.min(max, o[k] + i));
-          o.n = o.kind === "Tuin" ? area(o) : Math.min(o.n, area(o));
+      for (const i of [-1, 1]) {
+        const button = btn(r, i < 0 ? "−" : "+", () => {
+          resizeDraft(o.w + (k === "w" ? i : 0), o.d + (k === "d" ? i : 0));
           render();
         });
+        button.disabled = i < 0 ? o[k] <= 1 : o[k] >= max;
+        button.title = name + (i < 0 ? " verkleinen" : " vergroten");
+      }
     }
   }
   if (!investigation && o.kind !== "Boom") {
@@ -659,10 +1192,9 @@ function render() {
         " · " +
         [o.kind, ...project.items.map((i) => i[0])].join(", "),
     );
-  if (draft && ["Bed", "Bank"].includes(o.kind))
+  if (draft && !project)
     btn(row(), "Draai", () => {
-      [o.w, o.d] = [o.d, o.w];
-      o.rot = ((o.rot || 0) + 1) % 4;
+      Object.assign(o, turnItem(o));
       render();
     });
   if (draft && o.kind === "Huis") {
@@ -684,40 +1216,108 @@ function render() {
     });
   }
   if (draft) {
-    if (
-      !fits(o, state.items) ||
-      additions(o, project).some((part) => !fits(part, state.items)) ||
-      state.items.length +
-        additions(o, project).length +
-        (state.items.some((i) => i.id === o.id) ? 0 : 1) >
-        160
+    if (resizing) {
+      const original = state.items.find((item) => item.id === o.id);
+      add("p", o.w + " × " + o.d + " m · " + area(o) + " m²");
+      if (
+        original &&
+        ((original.n > o.n && o.kind !== "Tuin") ||
+          original.parts?.length > o.parts?.length)
+      )
+        add(
+          "small",
+          "Tegels of versieringen die niet meer passen, verdwijnen bij het bewaren.",
+        );
+    }
+    const parts = [o, ...additions(o, project)];
+    const problem = parts
+      .map((part) => placementProblem(part, state.items, island.trees))
+      .find(Boolean);
+    if (problem) add("p", problem);
+    else if (
+      state.items.filter((b) => b.id !== o.id).length + parts.length >
+      160
     )
-      add(
-        "p",
-        !ground(o)
-          ? "Kies vlak gras of de vlakke sneeuw op de top."
-          : "Kies een vrije plek. Laat rond het zwembad één meter vrij.",
-      );
+      add("p", "Je eiland is vol. Maak eerst wat ruimte.");
     else
       btn(
         row(),
-        "Plaatsen",
+        resizing ? "Bewaren" : "Plaatsen",
         () =>
           commit(
             o,
-            o.small || o.kind === "Tuin"
-              ? "Mooi plekje!"
-              : "Probeer een tegelbestelling of leg zelf tegels.",
+            resizing
+              ? "Het nieuwe formaat is bewaard."
+              : o.small || o.kind === "Tuin"
+                ? "Mooi plekje!"
+                : "Probeer een tegelbestelling of leg zelf tegels.",
             "",
           ),
         "go",
       );
-    btn(p, "Annuleren", () => {
+    btn(p, "Annuleren", cancelDraft);
+    return;
+  }
+  if (!investigation) {
+    const actions = row();
+    btn(actions, "Verplaats", () => {
       reset();
-      selected = null;
+      controls.stop();
+      focusOn = null;
+      controls.setZoom(1);
+      draft = { ...o };
+      move = true;
+      say("Sleep of tik. Groen is vrij, rood is bezet. Kies daarna Plaatsen.");
       render();
     });
-    return;
+    btn(actions, "Draai 90°", () => {
+      const next = turnItem(o);
+      const problem = placementProblem(next, state.items, island.trees);
+      if (problem) return say("Draaien lukt hier niet. " + problem);
+      controls.stop();
+      commit(next, o.kind + " gedraaid. Richting: " + next.rot * 90 + "°.");
+    });
+    if (!o.small)
+      btn(actions, "Formaat aanpassen", () => {
+        beginResize(o);
+        render();
+      });
+    if (o.kind === "Huis")
+      btn(actions, o.doorClosed ? "Deur openen" : "Deur sluiten", () =>
+        toggleDoor(o),
+      );
+    if (o.kind === "Huis" && o.floors > 1)
+      btn(actions, "Trap op", () => controls.climb(o));
+    if (o.kind === "Tuin")
+      btn(actions, o.fence ? "Hek weghalen" : "Bloemenhek rondom", () =>
+        commit(
+          { ...o, fence: !o.fence },
+          o.fence ? "Het hek is weg." : "Een hek vol bloemen!",
+        ),
+      );
+    if (o.kind === "Kattenmand")
+      btn(actions, "Pip laten rusten", () => controls.useFurniture(o));
+    if (o.kind === "Kaptafel")
+      btn(actions, "Kapsel kiezen", () => {
+        reset();
+        closet = true;
+        selected = null;
+        render();
+      });
+    if (o.kind === "Bed" || o.kind === "Bank" || extras[o.kind]?.seat)
+      btn(actions, o.kind === "Bed" ? "Liggen" : "Zitten", () =>
+        controls.useFurniture(o),
+      );
+    if (o.kind === "Zwembad") {
+      const poolActions = row();
+      btn(poolActions, "Zwemmen", () => controls.swim(o));
+      btn(poolActions, "Glijbaan", () => controls.slide(o));
+    }
+    add("strong", "Rekenen met " + o.kind.toLowerCase());
+    const exercises = add("div", "");
+    exercises.className = "exercises";
+    for (const topic of available(o))
+      btn(exercises, topic, () => openActivity(topic));
   }
   function begin(border) {
     reset();
@@ -748,8 +1348,8 @@ function render() {
       finish: (parts) =>
         commit(
           { ...o, parts },
-          o.kind === "Pizza"
-            ? "De pizza staat klaar!"
+          food[o.kind]
+            ? "De bestelling staat klaar!"
             : "Je ontwerp is bewaard!",
         ),
       leave: () => {
@@ -759,7 +1359,7 @@ function render() {
       },
     });
   }
-  if (!investigation && (!o.small || o.kind === "Pizza")) {
+  if (!investigation) {
     const focus = btn(row(), "Van dichtbij", () => {
       focusOn = o;
       controls.setZoom(Math.min(3, 18 / Math.max(o.w, o.d)));
@@ -777,7 +1377,8 @@ function render() {
         cutaway = cutaway === o.id ? null : o.id;
         render();
       });
-    btn(row(), "✦ Vraag Pip om een idee", () => prompts.ask(o));
+    if (!o.small || food[o.kind])
+      btn(row(), "✦ Vraag Pip om een idee", () => prompts.ask(o));
   }
   if (!o.small) {
     if (!investigation) {
@@ -968,7 +1569,9 @@ function render() {
         );
         const hand = row();
         btn(hand, "Eén tegel", () => fill(o.n + 1));
-        btn(hand, "Eén rij", () => fill(Math.min(area(o), o.n + o.w)));
+        btn(hand, "Eén rij", () =>
+          fill(Math.min(area(o), o.n + localSize(o).w)),
+        );
         btn(p, "Klaar?", () =>
           say("De vloer is nog niet helemaal bedekt. Hoeveel tegels mis je?"),
         );
@@ -994,17 +1597,17 @@ function render() {
       );
   }
   const r = row();
-  btn(r, o.small ? "Verplaats" : "Aanpassen", () => {
-    reset();
-    draft = { ...o };
-    move = true;
-    say("Klik op de nieuwe plek of pas je ontwerp aan.");
-    render();
-  });
-  btn(r, "Weg", () => {
-    if (confirm(o.kind + " weghalen?"))
-      commit(o, "Weggehaald. Je kunt dit terugdraaien.", true);
-  });
+  if (o.origin == null)
+    btn(r, "Weg", () => {
+      if (
+        confirm(
+          state.items.some((i) => i.houseId === o.id)
+            ? "Huis en alle spullen op de verdiepingen weghalen?"
+            : o.kind + " weghalen?",
+        )
+      )
+        commit(o, "Weggehaald. Je kunt dit terugdraaien.", true);
+    });
   btn(p, "Verder spelen", () => {
     reset();
     selected = null;
@@ -1014,10 +1617,23 @@ function render() {
     say("Je kunt altijd verder bouwen.");
   });
 }
+function toggleDoor(o) {
+  const { start, end } = doorway(localSize(o).d);
+  if (
+    !o.doorClosed &&
+    [hero, pip].some(({ position: p }) => {
+      const { x, z } = localPoint(o, p.x, p.z);
+      return Math.abs(x) < 0.4 && z > start - 0.4 && z < end + 0.4;
+    })
+  )
+    return say("Ga eerst even uit de deuropening.");
+  commit(
+    { ...o, doorClosed: !o.doorClosed },
+    o.doorClosed ? "De deur is open." : "De deur is dicht.",
+  );
+}
 const ray = new T.Raycaster();
-renderer.domElement.onclick = (e) => {
-  if (controls.dragged()) return;
-  controls.stop();
+function groundPoint(e) {
   ray.setFromCamera(
     new T.Vector2(
       (2 * e.clientX) / innerWidth - 1,
@@ -1025,16 +1641,73 @@ renderer.domElement.onclick = (e) => {
     ),
     cam,
   );
-  const point = ray.intersectObjects(island.tiles, false)[0]?.point;
+  if (controls.upstairs()) return controls.floorPoint(ray.ray);
+  return ray.intersectObjects(island.tiles, false)[0]?.point;
+}
+function positionDraft(point, offsetX, offsetZ) {
+  const x = Math.round(point.x - offsetX),
+    z = Math.round(point.z - offsetZ);
+  if (x === draft.x && z === draft.z) return;
+  draft.x = x;
+  draft.z = z;
+  render();
+}
+renderer.domElement.onclick = (e) => {
+  if (controls.dragged() || (draft && !move)) return;
+  if (controls.inTransit()) return;
+  controls.stop();
+  const point = groundPoint(e);
   if (!point) return;
-  if (move) {
-    draft.x = Math.round(point.x - draft.w / 2);
-    draft.z = Math.round(point.z - draft.d / 2);
-    render();
-    return;
-  }
+
+  if (move) return positionDraft(point, draft.w / 2, draft.d / 2);
   world.updateMatrixWorld(true);
-  const hit = ray.intersectObject(world, true)[0]?.object;
+  const intersection = ray
+    .intersectObject(world, true)
+    .find(
+      ({ object }) =>
+        object.visible &&
+        (!controls.upstairs() ||
+          object.parent.userData.floor ||
+          controls.level(object.parent.userData) > 0),
+    );
+  const hit = intersection?.object;
+  if (controls.upstairs()) {
+    if (hit?.userData.stairs != null && controls.level(hit.parent.userData) > 0)
+      return controls.takeStairs(hit.userData.stairs);
+    if (!hit?.parent.userData.floor && !studio && !investigation)
+      return controls.walkFloor(ray.ray);
+  }
+  if (!controls.upstairs() && !studio && !investigation && !draft) {
+    const wild = island.pickTree(ray, intersection?.distance ?? Infinity);
+    if (wild) {
+      reset();
+      focusOn = null;
+      selected = Date.now();
+      draft = {
+        ...wild,
+        id: selected,
+        kind: "Boom",
+        small: true,
+        w: 1,
+        d: 1,
+        n: 1,
+        color: "#69bf79",
+      };
+      move = true;
+      say("Sleep deze boom naar een vrije plek en kies Plaatsen.");
+      render();
+      return;
+    }
+    const animal = animals.pick(ray.ray, intersection?.distance ?? Infinity);
+    if (animal) {
+      reset();
+      selected = null;
+      focusOn = null;
+      friend = animal;
+      render();
+      return;
+    }
+  }
   if (studio) {
     if (hit?.parent.userData.id === selected && hit.userData.index != null)
       studio.toggle(hit.userData.index);
@@ -1044,6 +1717,12 @@ renderer.domElement.onclick = (e) => {
     const id = hit.parent.userData.id,
       i = hit.userData.index,
       o = current();
+    if (hit.userData.stairs != null && !investigation && !draft)
+      return controls.climb(state.items.find((o) => o.id === id));
+    if (hit.userData.slide && !investigation && !draft)
+      return controls.slide(state.items.find((b) => b.id === id));
+    if (hit.userData.door && !investigation && !draft)
+      return toggleDoor(state.items.find((b) => b.id === id));
     if (investigation && id === selected) {
       const j = hit.userData.measure;
       if (j == null) return;
@@ -1054,8 +1733,8 @@ renderer.domElement.onclick = (e) => {
       say("Geteld: " + marks.size + (investigation.border ? " m" : " m²"));
       return;
     }
-    if (id === selected && i != null) {
-      if (guide && i < o.w) return fill(o.w);
+    if (!o?.small && id === selected && i != null) {
+      if (guide && i < localSize(o).w) return fill(localSize(o).w);
       if (!counting && !guide && i === o.n) return fill(o.n + 1);
       if (counting && i >= o.n) {
         marks.add(i);
@@ -1205,15 +1884,14 @@ $("chat").onsubmit = async (e) => {
     !current().small
   ) {
     const o = current();
-    reset();
-    draft = {
-      ...o,
-      w: Math.min(16, Math.max(1, o.w + (s.includes("groter") ? 1 : -1))),
-    };
-    draft.n = o.kind === "Tuin" ? area(draft) : Math.min(o.n, area(draft));
-    move = true;
+    if (!draft) beginResize(o);
+    resizeDraft(o.w + (s.includes("groter") ? 1 : -1), o.d);
     render();
-    return say("Zo breed? Kies Plaatsen als je tevreden bent.");
+    return say(
+      move
+        ? "Zo breed? Kies Plaatsen als je tevreden bent."
+        : "Zo breed? Kies Bewaren als je tevreden bent.",
+    );
   }
   if (c && current() && (!kind || (kind === current().kind && !dims)))
     return paint(c);

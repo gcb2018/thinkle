@@ -94,6 +94,7 @@ try {
   await chat("achtbaan");
   await click("Bewaar idee: Achtbaan");
   await click("🧰 Bouwen ▾");
+  await click("✨ Accessoires");
   await click("✿ Kleding");
   await page.getByText("›", { exact: true }).first().click();
   await saved();

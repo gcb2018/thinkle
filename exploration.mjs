@@ -48,7 +48,8 @@ try {
   );
   await shot("summit");
   await click("🧰 Bouwen ▾");
-  await p.locator("#tools button", { hasText: "Tuin" }).click();
+  await click("🏡 Buiten");
+  await click("❀ Tuin");
   await click("Plaatsen");
   await p.waitForSelector("text=✓ Opgeslagen");
   await p.waitForSelector("#invite:not([hidden])");

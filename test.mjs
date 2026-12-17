@@ -130,3 +130,414 @@ test("parent access accepts home Wi-Fi peers but excludes other subnets", () => 
   assert(!parentNetwork("192.168.10.1", local));
   assert(!parentNetwork("10.0.1.56", "127.0.0.1"));
 });
+
+import { walkingMap, cellKey, tileTop } from "./public/terrain.js";
+test("walking respects placed objects, visible trunks and changes to the island", () => {
+  const trees = new Set([cellKey(3.5, 4.5)]);
+  const map = walkingMap(trees);
+  assert(!map.clear(3, 4, 4, 5));
+  trees.clear();
+  assert(map.clear(3, 4, 4, 5));
+  for (const kind of ["Pizza", "Bed", "Bank", "Tafel", "Lamp", "Boom"]) {
+    map.rebuild([{ x: 4, z: 4, w: 2, d: 2, kind }]);
+    assert(!map.free(4.5, 4.5));
+    const safe = map.nearest(4.5, 4.5);
+    assert(map.free(safe.x, safe.z));
+  }
+  map.rebuild([]);
+  assert(map.free(4.5, 4.5));
+});
+test("walking on tiles uses their top on both flat land and the summit", () => {
+  const map = walkingMap();
+  for (const [x, z] of [
+    [4, 4],
+    [52, -34],
+  ])
+    for (const kind of ["Pad", "Zwembad", "Tuin"]) {
+      map.rebuild([{ x, z, w: 2, d: 2, kind }]);
+      assert(map.clear(x - 1, z + 1, x + 3, z + 1));
+      assert.equal(map.height(x + 1, z + 1), elevation(x, z) + tileTop);
+      assert.equal(map.height(x - 1, z + 1), elevation(x, z));
+    }
+});
+test("click paths go around buildings and avoid diagonal shortcuts through trees", () => {
+  const map = walkingMap(new Set([cellKey(2.5, 5.5)]));
+  map.rebuild([{ x: 4, z: 4, w: 3, d: 3, kind: "Huis" }]);
+  let p = { x: 2.1, z: 5 };
+  assert.deepEqual(route(p, { x: 5, z: 4 }, map), []);
+  const end = { x: 9, z: 5 };
+  for (const q of route(p, end, map)) {
+    assert(map.clear(p.x, p.z, q.x, q.z));
+    p = q;
+  }
+  assert.deepEqual(p, end);
+});
+test("houses allow entry through the door and open sides while keeping walls and furniture solid", () => {
+  const map = walkingMap();
+  for (const d of [4, 5]) {
+    const house = { kind: "Huis", x: 4, z: 4, w: 6, d };
+    map.rebuild([house]);
+    assert(map.clear(3, 6, 7, 6));
+    assert(map.clear(7, 10, 7, 6));
+    assert(map.clear(11, 6, 7, 6));
+    assert(!map.clear(3, 5, 7, 5));
+    assert(!map.clear(7, 3, 7, 6));
+    assert.equal(map.height(7, 6), tileTop);
+    assert.deepEqual(route({ x: 3, z: 6 }, { x: 5, z: 6 }, map), [
+      { x: 4, z: 6 },
+      { x: 5, z: 6 },
+    ]);
+    map.rebuild([house, { kind: "Bed", x: 6, z: 5, w: 2, d: 2 }]);
+    assert(!map.free(7, 6));
+  }
+});
+import { crossesHouse } from "./public/math.js";
+test("furniture can sit against a wall but never straddle it in either orientation", () => {
+  const house = { id: 1, kind: "Huis", x: 4, z: 4, w: 5, d: 4 };
+  const bed = { id: 2, kind: "Bed", small: true, x: 4, z: 4, w: 1, d: 2 };
+  for (const part of [bed, { ...bed, z: 2 }, { ...bed, w: 2, d: 1, x: 7 }])
+    assert(!crossesHouse(part, [house]));
+  for (const part of [
+    { ...bed, z: 3 },
+    { ...bed, z: 7 },
+    { ...bed, w: 2, d: 1, x: 3 },
+    { ...bed, w: 2, d: 1, x: 8 },
+  ]) {
+    assert(crossesHouse(part, [house]));
+    assert(crossesHouse(house, [part]));
+  }
+});
+test("pool has a raised rim and a lower tiled bottom", () => {
+  const paths = walkingMap();
+  paths.rebuild([pool]);
+  assert.equal(paths.height(5.5, 7), 0);
+  assert(paths.height(5.9, 7) > paths.height(7, 7));
+  assert.equal(paths.height(7, 7), tileTop);
+});
+import { placementProblem, food } from "./public/math.js";
+import { available, partsCount } from "./public/studio.js";
+test("moves ignore the original but reject trees, walls, doorways and occupied tiles", () => {
+  const trees = new Set([cellKey(12, 9)]);
+  const house = { kind: "Huis", id: 2, x: 2, z: 5, w: 4, d: 5 };
+  const bed = { kind: "Bed", id: 3, x: 3, z: 6, w: 1, d: 2, small: true };
+  const tree = { kind: "Boom", id: 4, x: 9, z: 8, w: 1, d: 1, small: true };
+  assert.equal(placementProblem(pool, [pool], new Set()), "");
+  assert.match(placementProblem(pool, [pool], trees), /boom/);
+  for (const obstacle of [house, tree, { ...bed, x: 11 }])
+    assert(placementProblem(pool, [pool, obstacle], new Set()));
+  assert.equal(placementProblem(bed, [house], trees), "");
+  assert(placementProblem({ ...bed, x: 2 }, [house], trees));
+  assert(placementProblem({ ...bed, x: 5, z: 9 }, [house], trees));
+  assert(placementProblem({ ...bed, id: 7 }, [bed], trees));
+});
+test("closing the door blocks the doorway and saves its state", () => {
+  const house = {
+    kind: "Huis",
+    id: 2,
+    x: 2,
+    z: 5,
+    w: 4,
+    d: 5,
+    n: 0,
+    color: "#ff85ac",
+    small: false,
+  };
+  const map = walkingMap();
+  for (const doorClosed of [false, true]) {
+    const items = [{ ...house, doorClosed }];
+    map.rebuild(items);
+    assert.equal(map.clear(1, 7, 3, 7), !doorClosed);
+    assert(validWorld({ items }));
+  }
+  assert(!validWorld({ items: [{ ...house, doorClosed: 1 }] }));
+});
+test("food trays support ten selectable pieces and price and fraction activities", () => {
+  for (const kind of Object.keys(food)) {
+    const item = {
+      kind,
+      id: 3,
+      x: 7,
+      z: 7,
+      w: 2,
+      d: 2,
+      small: true,
+      n: 4,
+      color: "#ff85ac",
+      parts: [0, 9],
+    };
+    assert.equal(partsCount(item), 10);
+    assert(available(item).includes("Breuken"));
+    assert(available(item).includes("Geld"));
+    assert(validWorld({ items: [item] }));
+    assert(!validWorld({ items: [{ ...item, parts: [10] }] }));
+  }
+});
+import { slidePoint, poolLevel } from "./public/terrain.js";
+test("slide ends in water and moving the pool moves the swimming area", () => {
+  const paths = walkingMap();
+  for (const [w, d] of [
+    [8, 4],
+    [3, 7],
+    [1, 1],
+  ]) {
+    const o = { ...pool, w, d };
+    paths.rebuild([o]);
+    const start = slidePoint(w, d, 0),
+      end = slidePoint(w, d, 1);
+    assert(start.y > end.y && end.y >= poolLevel);
+    assert(!paths.poolAt(o.x + start.x, o.z + start.z));
+    assert.equal(paths.poolAt(o.x + end.x, o.z + end.z), o);
+    paths.rebuild([{ ...o, x: 20 }]);
+    assert(!paths.poolAt(o.x + end.x, o.z + end.z));
+  }
+});
+
+import { extras, treats } from "./public/catalog.js";
+import { kinds } from "./public/safety.js";
+test("lake, ocean and pool share swimming detection and the map has a closed edge", () => {
+  const paths = walkingMap();
+  assert.equal(paths.surface(...places.Meer), -0.68);
+  assert.equal(paths.surface(...places.Zee), -1.6);
+  assert.equal(paths.surface(...places.Thuis), null);
+  assert.equal(region(...places.Zee), "Zee");
+  assert(paths.clear(...places.Strand, ...places.Zee));
+  assert(!paths.free(5, 112));
+  assert(!paths.free(140, 12));
+  assert(!paths.free(-120, 0));
+  assert(!paths.free(0, -96));
+  paths.rebuild([pool]);
+  assert.equal(paths.surface(7, 7), poolLevel);
+  assert.equal(paths.surface(6, 7), null);
+});
+test("all new items support persistence and matching exercises", () => {
+  assert.equal(kinds.length, new Set(kinds).size);
+  const items = Object.entries({ ...extras, ...treats }).map(
+    ([kind, def], i) => {
+      const w = def.w ?? (food[kind] ? 2 : 1),
+        d = def.d ?? (food[kind] ? 2 : 1);
+      const o = {
+        kind,
+        id: i + 1,
+        w,
+        d,
+        x: (i % 6) * 3,
+        z: Math.floor(i / 6) * 3,
+        n: w * d,
+        color: "#ff85ac",
+        small: true,
+      };
+      assert(kinds.includes(kind));
+      assert(available(o).includes("Vermenigvuldigen"));
+      if (food[kind]) assert(available(o).includes("Breuken"));
+      return o;
+    },
+  );
+  assert(validWorld({ items }));
+});
+import { resizePlot } from "./public/math.js";
+test("plot resizing keeps the anchor and remaps decorations by row and column", () => {
+  const house = {
+    kind: "Huis",
+    id: 2,
+    x: 3,
+    z: 2,
+    w: 4,
+    d: 3,
+    n: 11,
+    parts: [0, 3, 5, 11],
+    doorClosed: true,
+    roof: true,
+  };
+  const enlarged = { ...house, ...resizePlot(house, 5, 4) };
+  assert.deepEqual(enlarged.parts, [0, 3, 6, 13]);
+  assert.deepEqual([enlarged.x, enlarged.z, enlarged.n], [3, 2, 11]);
+  assert(enlarged.doorClosed && enlarged.roof);
+  assert.deepEqual(resizePlot(house, 2, 2), {
+    w: 2,
+    d: 2,
+    n: 4,
+    parts: [0, 3],
+  });
+  assert.deepEqual(resizePlot(house, 4, 3).parts, house.parts);
+  assert.equal(resizePlot({ ...house, kind: "Tuin" }, 6, 5).n, 30);
+  assert.deepEqual(resizePlot(pool, 20, 0), { w: 16, d: 1, n: 16 });
+});
+test("moving a wall by resizing cannot sweep across objects in either direction", () => {
+  const house = { kind: "Huis", id: 1, x: 4, z: 4, w: 4, d: 4 };
+  const bed = { kind: "Bed", id: 2, x: 9, z: 5, w: 1, d: 2, small: true };
+  const bigger = { ...house, w: 7 };
+  assert(placementProblem(bigger, [house, bed], new Set()));
+  assert(placementProblem(house, [bigger, bed], new Set()));
+  assert.equal(
+    placementProblem({ ...house, w: 5 }, [house, bed], new Set()),
+    "",
+  );
+});
+import { turnItem } from "./public/math.js";
+import { localSize, localPoint, slideAt } from "./public/terrain.js";
+test("every turn keeps the house doorway, collisions and furnishings aligned", () => {
+  const paths = walkingMap();
+  let house = { kind: "Huis", id: 2, x: 4, z: 4, w: 6, d: 4, rot: 0 };
+  for (const [x, z, bx, bz] of [
+    [4, 6, 4, 5],
+    [6, 4, 5, 4],
+    [10, 6, 9, 5],
+    [6, 10, 5, 9],
+  ]) {
+    assert.deepEqual(localSize(house), { w: 6, d: 4 });
+    assert.deepEqual(localPoint(house, x, z), { x: 0, z: 2 });
+    paths.rebuild([house]);
+    assert(paths.free(x, z));
+    paths.rebuild([{ ...house, doorClosed: true }]);
+    assert(!paths.free(x, z));
+    const lamp = { id: 1, kind: "Lamp", x: bx, z: bz, w: 1, d: 1, small: true };
+    assert.match(placementProblem(lamp, [house], new Set()), /deur/);
+    house = turnItem(house);
+  }
+  assert.equal(house.rot, 0);
+});
+test("pool rotation preserves the slide, tile pattern and valid save dimensions", () => {
+  const paths = walkingMap();
+  let o = {
+    ...pool,
+    x: 1,
+    z: 0,
+    w: 16,
+    d: 4,
+    small: false,
+    color: "#39ced3",
+    rot: 0,
+    parts: [0, 31],
+  };
+  const start = structuredClone(o);
+  for (let i = 0; i < 4; i++) {
+    assert(validWorld({ items: [o] }));
+    paths.rebuild([o]);
+    const q = slideAt(o, 1);
+    const p = localPoint(o, o.x + q.x, o.z + q.z);
+    assert(Math.abs(p.x - 2.4) < 0.001 && p.z === 1);
+    assert.equal(paths.poolAt(o.x + q.x, o.z + q.z), o);
+    assert.deepEqual(resizePlot(o, o.w, o.d).parts, o.parts);
+    o = turnItem(o);
+  }
+  assert.deepEqual(o, start);
+});
+
+import { stairPoint, storeyHeight } from "./public/terrain.js";
+test("rotated stairs connect three floors with separate flights and a clear landing", () => {
+  let h = { id: 1, kind: "Huis", x: 4, z: 5, w: 5, d: 4, floors: 3, n: 0 };
+  for (let turn = 0; turn < 4; turn++) {
+    const a = stairPoint(h, 0, 1),
+      b = stairPoint(h, 1, 0);
+    assert.equal(a.y, b.y);
+    assert(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 1) < 1e-6);
+    assert.equal(stairPoint(h, 1, 1).y, tileTop + 2 * storeyHeight);
+    const chair = {
+      id: 2,
+      kind: "Stoel",
+      small: true,
+      w: 1,
+      d: 1,
+      x: Math.floor(a.x),
+      z: Math.floor(a.z),
+    };
+    assert.match(placementProblem(chair, [h], new Set()), /trap/);
+    h = turnItem(h);
+  }
+});
+test("transplanted trees retain a unique original cell", () => {
+  const tree = {
+    id: 1,
+    kind: "Boom",
+    x: 3,
+    z: 3,
+    w: 1,
+    d: 1,
+    n: 1,
+    small: true,
+    color: "#69bf79",
+    origin: cellKey(-25, 1),
+  };
+  assert(validWorld({ items: [tree] }));
+  assert(!validWorld({ items: [tree, { ...tree, id: 2, x: 6 }] }));
+  assert(!validWorld({ items: [{ ...tree, kind: "Stoel" }] }));
+});
+
+import { furnish } from "./public/catalog.js";
+import { Object3D } from "three";
+test("both fish stay inside the transparent tank over a full swim cycle", () => {
+  const motions = [],
+    fish = [];
+  furnish(
+    { kind: "Aquarium", id: 2, w: 1, d: 1 },
+    (x, y, z, w, h, d, c) => {
+      const mesh = new Object3D();
+      mesh.scale.set(w, h, d);
+      mesh.position.set(x, y, z);
+      if (w === 0.35) fish.push(mesh);
+      return mesh;
+    },
+    null,
+    motions,
+  );
+  assert.equal(fish.length, 2);
+  const positions = fish.map(() => new Set());
+  for (let t = 0; t < 10000; t += 100) {
+    for (const animate of motions) animate(t);
+    fish.forEach(({ position: { x, y, z } }, i) => {
+      assert(x > 0.2 && x < 0.8 && y > 1 && y < 1.6 && z > 0.2 && z < 0.8);
+      positions[i].add(x);
+    });
+  }
+  for (const path of positions) assert(path.size > 50);
+});
+
+import { carryItem } from "./public/math.js";
+test("furniture occupies only its own storey and travels with the house", () => {
+  let h = {
+    id: 1,
+    kind: "Huis",
+    x: 4,
+    z: 5,
+    w: 6,
+    d: 5,
+    floors: 3,
+    n: 0,
+    small: false,
+    color: "#69bf79",
+  };
+  let bench = {
+    id: 2,
+    kind: "Bank",
+    x: 5,
+    z: 6,
+    w: 2,
+    d: 1,
+    n: 2,
+    small: true,
+    color: "#69bf79",
+    floor: 1,
+    houseId: h.id,
+  };
+  const chair = { ...bench, id: 3, kind: "Stoel", w: 1, n: 1, floor: 2 };
+  const items = [h, bench, chair];
+  assert(validWorld({ items }));
+  assert(!validWorld({ items: [h, bench, { ...chair, floor: 1 }] }));
+  assert(!validWorld({ items: [h, { ...chair, houseId: 7 }] }));
+  assert.match(placementProblem({ ...chair, x: 8 }, items, new Set()), /trap/);
+  assert.match(placementProblem({ ...bench, x: 3 }, items, new Set()), /muren/);
+  assert.match(
+    placementProblem({ ...h, floors: 2 }, items, new Set()),
+    /boven/,
+  );
+  const map = walkingMap();
+  map.rebuild(items);
+  assert(map.free(5.5, 6.5));
+  for (let i = 0; i < 4; i++) {
+    const next = { ...turnItem(h), x: h.x + 1 };
+    bench = carryItem(bench, h, next);
+    assert(validWorld({ items: [next, bench] }));
+    h = next;
+  }
+  assert.deepEqual([bench.x, bench.z, bench.w, bench.d], [9, 6, 2, 1]);
+});

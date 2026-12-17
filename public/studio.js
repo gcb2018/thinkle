@@ -1,19 +1,31 @@
+import { localSize } from "./terrain.js";
+import { extras } from "./catalog.js";
 import { targets, label, equivalent, euros, parseCents } from "./learning.js";
-import { area } from "./math.js";
-export function partsCount(o) {
-  return o.kind === "Pizza" ? 10 : area(o);
-}
+import { food, partsCount } from "./math.js";
+export { partsCount };
+const plurals = {
+  ...Object.fromEntries(Object.entries(extras).map(([k, v]) => [k, v.plural])),
+  Lamp: "lampen",
+  Boom: "bomen",
+  Tafel: "tafels",
+  Bank: "banken",
+  Bed: "bedden",
+  Pad: "paden",
+};
 export function available(o) {
+  if (plurals[o.kind]) return ["Geld", "Vermenigvuldigen", "Delen"];
   const n = partsCount(o);
-  const list =
-    o.kind === "Pizza"
-      ? ["Geld", "Delen", "Vermenigvuldigen", "Korting"]
-      : ["Oppervlakte", "Omtrek"];
+  const list = food[o.kind]
+    ? ["Geld", "Delen", "Vermenigvuldigen", "Korting"]
+    : ["Oppervlakte", "Omtrek"];
   if (n > 1) list.push("Breuken");
   if (targets(n, "Procenten").length) list.push("Procenten", "Kommagetallen");
   return list;
 }
 export function activity(o, topic, ctx) {
+  const objects = plurals[o.kind];
+  const meal = food[o.kind],
+    snack = meal && o.kind !== "Pizza";
   const pizza = o.kind === "Pizza",
     garden = o.kind === "Tuin";
   const {
@@ -47,8 +59,16 @@ export function activity(o, topic, ctx) {
     preview,
     question,
     checkBtn;
-  const unit = pizza ? "punten" : garden ? "bloemen" : "sterren";
-  const name = pizza ? "pizza" : garden ? "tuin" : "vloer";
+  const unit = snack
+    ? meal.unit
+    : pizza
+      ? "punten"
+      : garden
+        ? "bloemen"
+        : "sterren";
+  const name =
+    objects ||
+    (snack ? meal.unit : pizza ? "pizza" : garden ? "tuin" : "vloer");
   let price, quantity, cost, groups, goalPrice, discount;
   function order() {
     price = [250, 125, 175, 350][turn % 4];
@@ -97,7 +117,7 @@ export function activity(o, topic, ctx) {
   function prompt() {
     if (topic === "Korting")
       return (
-        "De hele pizza kost " +
+        (snack ? "De hele schaal kost " : "De hele pizza kost ") +
         euros(cost) +
         ". Vandaag krijg je " +
         discount +
@@ -106,26 +126,46 @@ export function activity(o, topic, ctx) {
     if (topic === "Geld")
       return (
         quantity +
-        " pizzapunten kosten " +
+        " " +
+        (objects || meal.unit) +
+        " kosten " +
         euros(price) +
         " per stuk. Wat betaal je samen?"
       );
     if (topic === "Delen")
       return (
-        "De pizza kost " +
+        (objects
+          ? "Een set " + objects + " kost "
+          : snack
+            ? "De schaal kost "
+            : "De pizza kost ") +
         euros(cost) +
         ". Jullie delen de rekening met " +
         groups +
         " personen. Hoeveel betaalt ieder?"
       );
+    if (topic === "Vermenigvuldigen" && objects)
+      return (
+        quantity +
+        (extras[o.kind]?.outside || ["Boom", "Pad"].includes(o.kind)
+          ? " tuinen krijgen elk 2 "
+          : " huizen krijgen elk 2 ") +
+        objects +
+        ". Hoeveel " +
+        objects +
+        " zijn dat samen?"
+      );
     if (topic === "Vermenigvuldigen")
       return (
         quantity +
-        " borden krijgen elk 2 tomaatjes. Hoeveel tomaatjes heb je nodig?"
+        " borden krijgen elk 2 " +
+        (snack ? unit : "tomaatjes") +
+        ". Hoeveel heb je nodig?"
       );
     if (topic === "Breuken" && turn % 4 === 3 && whole % 5 === 0)
       return "Kies twee keer 1/5 van de " + name + ".";
     const target = label(goal, whole, topic);
+    if (snack) return "Kies " + target + " van de " + unit + " voor Pip.";
     return pizza
       ? "Kies " + target + " van de pizza voor Pip."
       : garden
@@ -264,7 +304,16 @@ export function activity(o, topic, ctx) {
         : choices[turn % choices.length];
     panel.replaceChildren();
     add("small", topic + " · " + name);
-    add("h2", pizza ? "Pizzafeest" : garden ? "Bloementuin" : "Sterrenvloer");
+    add(
+      "h2",
+      snack || objects
+        ? o.kind
+        : pizza
+          ? "Pizzafeest"
+          : garden
+            ? "Bloementuin"
+            : "Sterrenvloer",
+    );
     question = add("p", prompt());
     if (stats.skips >= 2 && !money)
       add(
@@ -274,11 +323,15 @@ export function activity(o, topic, ctx) {
     say(question.textContent);
     grid = add("div", "");
     grid.className = pizza ? "pizza" : "patch";
-    grid.style.setProperty("--cols", o.w);
-    if (pizza || !money)
+    grid.style.setProperty("--cols", snack ? 5 : localSize(o).w);
+    if (snack) grid.classList.add("snacks");
+    if (meal || !money)
       for (let i = 0; i < whole; i++) {
-        const b = btn(grid, "", () => toggle(i));
-        b.setAttribute("aria-label", (pizza ? "Punt " : "Vak ") + (i + 1));
+        const b = btn(grid, snack ? meal.icon : "", () => toggle(i));
+        b.setAttribute(
+          "aria-label",
+          (snack ? "Stuk " : pizza ? "Punt " : "Vak ") + (i + 1),
+        );
         if (pizza) b.style.setProperty("--i", i);
         if (money) {
           b.disabled = true;
@@ -294,7 +347,17 @@ export function activity(o, topic, ctx) {
       const g = add("div", "");
       g.className = "plates";
       for (let i = 0; i < quantity; i++)
-        add("span", topic === "Geld" ? euros(price) : "🍅🍅", g);
+        add(
+          "span",
+          topic === "Geld"
+            ? euros(price)
+            : snack
+              ? meal.icon.repeat(2)
+              : objects
+                ? "••"
+                : "🍅🍅",
+          g,
+        );
     }
     info = add("small", "");
     if (money) {
@@ -304,7 +367,13 @@ export function activity(o, topic, ctx) {
       answer.id = "priceAnswer";
       answer.inputMode = "decimal";
       answer.placeholder = "?";
-      add("span", topic === "Vermenigvuldigen" ? "tomaatjes" : "euro", r);
+      add(
+        "span",
+        topic === "Vermenigvuldigen"
+          ? objects || (snack ? unit : "tomaatjes")
+          : "euro",
+        r,
+      );
       answer.onkeydown = (e) => {
         if (e.key === "Enter") verify();
       };
@@ -322,7 +391,7 @@ export function activity(o, topic, ctx) {
         say("De balk laat jouw deel van het geheel zien.");
       });
     if (!money)
-      btn(row(), pizza ? "Serveer" : "Bewaar ontwerp", () =>
+      btn(row(), meal ? "Serveer" : "Bewaar ontwerp", () =>
         finish([...selected]),
       );
     btn(panel, "Verder spelen", leave);

@@ -44,6 +44,7 @@ const files = {
 };
 for (const name of [
   "storage",
+  "catalog",
   "terrain",
   "island",
   "explore",
