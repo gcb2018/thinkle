@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --test test.mjs",
+    "test": "node --check dev/check.mjs && node --check dev/client.js && node --test test.mjs dev/notes.test.mjs",
     "start": "node server.mjs",
     "journeys": "node browser.mjs && node journeys.mjs && node builds.mjs",
     "model": "node install-model.mjs"

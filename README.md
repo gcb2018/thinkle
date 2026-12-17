@@ -64,3 +64,30 @@ The operations test changes the test server's settings and restores them. Browse
 | 5 · Reassessment | Pizza table exercises food sharing, prices and discounts in the existing world | Rides, multiplayer, voice, larger worlds, other subjects and autonomous development remain optional directions |
 
 The four design documents describe the longer-term product. This README describes the current playable release.
+
+## Developer playtests
+
+Start from the Git checkout with development dependencies installed and
+`THINKLE_DEV=1 npm start`. Leave this variable unset for player deployments.
+Visit `/dev` on the trusted home network and enter the parent password.
+The game at `/` has no reporting controls. The developer view uses the same
+world as the game, so use a separate THINKLE_DB for disposable playtests.
+
+* Press F1 (Fn+F1 on a Mac) or click Report. Capture happens before the dialog
+  appears. Mark the screenshot with arrows, circles or boxes. Esc returns to play.
+  Use macOS Dictation on HTTP. Browser speech recognition requires a compatible
+  secure context and may use an external service.
+* Save for later writes a timestamped PNG and JSON under `.devnotes/<id>/`.
+  Inspect the frame before sending. World state, build, camera, selected objects,
+  annotations and recent errors accompany it. Keep personal details out of reports.
+* Enter or Fix now releases the report to the local Factory service on port 8766.
+  Inbox supports selecting multiple saved notes and retrying an unsent note.
+  The Thinkle Factory project and watcher must be configured on this host.
+  The coding agent can see the attachments and the note may appear in Git history.
+  Each report requests its own fix commit and review. A merged report becomes
+  processed. Review and deployment are separate. No coding credentials go in the game.
+
+Run `npm test` for offline checks. For browser verification use a disposable
+checkout with `THINKLE_DEV=1 THINKLE_DB=/private/tmp/thinkle-playtest.sqlite HOST=127.0.0.1 PORT=5167 npm start`
+and run `node dev/check.mjs` there with Playwright Chromium installed.
+This saves a local test note without dispatching a job.

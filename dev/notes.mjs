@@ -67,7 +67,7 @@ export function notes(root = resolve(".devnotes"), api = factory) {
         throw Error("Invalid capture");
       const png = Buffer.from(image.split(",")[1], "base64");
       if (
-        png.length < 80 ||
+        png.length < 64 ||
         png.length > 6000000 ||
         png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
         png.readUInt32BE(16) > 2400 ||

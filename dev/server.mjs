@@ -15,6 +15,8 @@ async function poll() {
     for (const n of await store.list())
       if (n.released && !n.processed && n.status !== "failed")
         await store.sync(n.id).catch(() => {});
+  } catch (e) {
+    console.error("Playtest inbox unavailable:", e.code || "invalid report");
   } finally {
     setTimeout(poll, 12000).unref();
   }

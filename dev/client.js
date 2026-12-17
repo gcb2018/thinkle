@@ -191,6 +191,7 @@ async function openNote() {
   pause();
   try {
     const { png, context } = game.captureFrame();
+    const logs = [...errors];
     const scene = document.querySelector("body > canvas");
     scene.setAttribute("data-frame", "1");
     const original = await window.html2canvas(document.body, {
@@ -207,12 +208,17 @@ async function openNote() {
           innerHeight +
           "px";
         doc.querySelector("[data-frame]").replaceWith(image);
+        for (const button of doc.querySelectorAll("button")) {
+          button.style.appearance = "none";
+          button.style.boxShadow = "none";
+        }
+
         await image.decode();
       },
     });
     capture = {
       id: uuid(),
-      context: { ...context, errors: [...errors] },
+      context: { ...context, errors: logs },
       original,
     };
     canvas.width = original.width;
@@ -238,7 +244,7 @@ const status = {
   build: "Implementing",
   review: "Reviewing",
   decision: "Checking",
-  "needs-human": "Ready for review",
+  "needs-human": "Needs review",
   failed: "Failed",
   processed: "Merged",
 };
@@ -268,6 +274,28 @@ function renderList() {
     return a;
   };
   if (!records.length) add(list, "p", "No notes yet. Press F1 while playing.");
+  const drafts = records.filter((n) => !n.released);
+  if (drafts.length > 1) {
+    const selected = new Set();
+    const send = add(list, "button", "Fix selected");
+    send.disabled = true;
+    send.onclick = async () => {
+      if (!confirm("Queue " + selected.size + " separate Factory jobs?"))
+        return;
+      send.disabled = true;
+      try {
+        for (const id of selected) await api("release", { id });
+      } catch (e) {
+        message(e.message);
+      } finally {
+        await refresh();
+        send.disabled = false;
+      }
+    };
+    list.batch = selected;
+    list.sendButton = send;
+  } else list.batch = null;
+
   for (const n of records) {
     const row = add(list, "div", "");
     row.className = "item";
@@ -276,6 +304,16 @@ function renderList() {
     img.alt = "Captured frame";
     img.loading = "lazy";
     img.onclick = () => img.classList.toggle("full");
+    if (!n.released && list.batch) {
+      const box = add(row, "input", "");
+      box.type = "checkbox";
+      box.setAttribute("aria-label", "Select " + n.note.slice(0, 40));
+      box.onchange = () => {
+        if (box.checked) list.batch.add(n.id);
+        else list.batch.delete(n.id);
+        list.sendButton.disabled = !list.batch.size;
+      };
+    }
     add(row, "b", status[n.status] || n.status);
     add(
       row,
@@ -288,7 +326,9 @@ function renderList() {
         " UTC",
     );
     add(row, "p", n.note);
+    if (n.job) add(row, "small", n.job);
     if (n.summary || n.error) add(row, "p", n.error || n.summary);
+    if (n.sha) add(row, "small", " · " + n.sha.slice(0, 8) + " ");
     if (n.pr) {
       const a = add(row, "a", "Open PR #" + n.pr);
       a.href = "https://github.com/gcb2018/thinkle/pull/" + n.pr;
@@ -357,7 +397,16 @@ async function submit(release) {
       image: canvas.toDataURL(),
       context: { ...context, annotations },
     });
-    if (release) await api("release", { id });
+    if (release) {
+      try {
+        await api("release", { id });
+      } catch (e) {
+        closeReport();
+        toast("Saved. Check Inbox for release status.");
+        refresh().catch(() => {});
+        return;
+      }
+    }
     closeReport();
     toast(release ? "Queued in Factory" : "Saved for later");
     refresh().catch(() => {});

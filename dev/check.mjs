@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const url = process.env.URL || "http://127.0.0.1:5167";
 const db = process.env.TEST_DB || "/private/tmp/thinkle-playtest.sqlite";
+if (!url.startsWith("http://127.0.0.1:") || !db.startsWith("/private/tmp/"))
+  throw Error("Use an isolated developer server");
 const b = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--enable-unsafe-swiftshader"],
@@ -27,8 +29,22 @@ try {
   await p.press("#idea", "Enter");
   await p.waitForSelector("text=1 laag / lagen");
   await p.keyboard.press("F1");
+  const frame = () =>
+    p.evaluate(async () => {
+      const { captureFrame } = await import("/dev/game.js");
+      return captureFrame().context;
+    });
+  const start = await frame();
+  await p.evaluate(() => console.error("Example error token=123456"));
   await p.waitForSelector("#note");
   await p.keyboard.type("wasd");
+  await p.keyboard.down("ArrowLeft");
+  await p.waitForTimeout(500);
+  await p.keyboard.up("ArrowLeft");
+  const after = await frame();
+  assert.deepEqual(start.player, after.player);
+  assert.deepEqual(start.camera, after.camera);
+
   await p.keyboard.press("Escape");
   await p.waitForSelector("#report", { state: "hidden" });
   await p.keyboard.press("F1");
@@ -43,18 +59,47 @@ try {
   await p.mouse.down();
   await p.mouse.move(x, y, { steps: 4 });
   await p.mouse.up();
-  await p.fill(
-    "#note",
-    "In the house placement preview, replace “1 laag / lagen” with “1 laag” for one floor and “2 lagen” or “3 lagen” for multiple floors. Keep the existing floor controls.",
+  await p.fill("#note", "Local UI smoke test (do not release)");
+  const [r] = await Promise.all([
+    p.waitForResponse(
+      (r) => r.url().endsWith("/dev/notes") && r.request().method() === "POST",
+    ),
+    p.click("#saveNote"),
+  ]);
+  const { id } = await r.json();
+  const item = (await (await p.request.get(url + "/dev/notes")).json()).find(
+    (n) => n.id === id,
   );
-  await p.screenshot({ path: "/private/tmp/thinkle-report-check.png" });
-  if (process.env.RELEASE_TEST === "yes") await p.press("#note", "Enter");
-  else await p.click("#saveNote");
+  assert.equal(item.status, "saved");
+  const data = JSON.parse(
+    await readFile(".devnotes/" + id + "/" + item.stamp + ".json", "utf8"),
+  );
+  assert.equal(data.context.annotations.length, 1);
+  assert.equal(data.context.draft.kind, "Huis");
+  assert.equal(data.context.errors.at(-1), "Example error [redacted]");
+  assert.equal(data.context.seed, 81491);
   await p.waitForSelector("#report", { state: "hidden", timeout: 45000 });
   await p.click("#inbox");
   await p.waitForSelector(".item");
-  console.log((await p.innerText(".item:first-child")).slice(0, 200));
-  await p.locator(".item:first-child img").evaluate((i) => i.decode());
+  const boxes = p.locator(".item input[type=checkbox]");
+  if ((await boxes.count()) > 1) {
+    await boxes.first().check();
+    await boxes.nth(1).check();
+    const batch = p.getByText("Fix selected", { exact: true });
+    assert(await batch.isEnabled());
+    p.once("dialog", (dialog) => dialog.dismiss());
+    await batch.click();
+    assert.equal(await boxes.count(), await p.locator(".item").count());
+  }
+  console.log((await p.locator(".item").first().innerText()).slice(0, 200));
+  await p
+    .locator(".item img")
+    .first()
+    .evaluate((i) => i.decode());
+  await p.keyboard.press("Escape");
+  await p.click("#signOut");
+  await p.waitForURL(url + "/");
+  assert.equal((await p.request.get(url + "/dev/notes")).status(), 401);
 } finally {
   await p.screenshot({ path: "/private/tmp/thinkle-report-result.png" });
   await b.close();

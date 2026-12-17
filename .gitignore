@@ -2,3 +2,4 @@ node_modules/
 
 .devnotes/
 factory/issues/
+.claude/worktrees/
