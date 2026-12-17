@@ -17,7 +17,7 @@ async function api(data) {
   });
   if (!r.ok)
     throw Error(
-      "Controleer je wachtwoord en open de pagina op de Mac mini. Bij een gewijzigde wereld, laad de pagina opnieuw.",
+      "Controleer je wachtwoord en je verbinding met het thuisnetwerk. Bij een gewijzigde wereld, laad de pagina opnieuw.",
     );
   return r.json();
 }

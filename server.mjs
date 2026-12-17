@@ -1,3 +1,4 @@
+import { parentNetwork } from "./parent-access.mjs";
 import { init, ready, infer } from "./model.mjs";
 init()
   .then(() => console.log("Pip local model ready"))
@@ -134,7 +135,15 @@ http
       )
         return send(403);
       if (admin) {
-        if (ip !== address && ip !== "127.0.0.1") return send(403);
+        if (!parentNetwork(ip, address)) return send(403);
+        if (
+          req.method === "GET" &&
+          req.headers.accept?.includes("text/html") &&
+          !req.headers["x-parent"]
+        ) {
+          res.setHeader("Location", "/ouders");
+          return send(302);
+        }
         const supplied = Buffer.from(req.headers["x-parent"] || "");
         if (
           supplied.length !== password.length ||

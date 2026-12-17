@@ -23,7 +23,7 @@ The original 20 × 16 plot remains in the meadow. The coastline now encloses abo
 
 ## For parents
 
-On the Mac mini itself open [Ouders](http://10.0.1.148:5067/ouders). The server creates a local password on first run. Read it on the Mac mini with `cat ~/.thinkle.sqlite.parent`. The dashboard API accepts requests only from the host with that password. Keep the service on a trusted private network. HTTP traffic is unencrypted.
+On the home network open [Ouders](http://10.0.1.148:5067/ouders). The server creates a local password on first run. Read it on the Mac mini with `cat ~/.thinkle.sqlite.parent`. The dashboard API accepts requests from the Mac mini and its home subnet (10.0.1.0/24) with that password. Browsing to /admin also opens the login page. Keep the service on a trusted private network. HTTP traffic is unencrypted.
 
 Match the island code in the game to the dashboard. Select topics for invitations, choose intensity, adjust review spacing and verification reminders, and cap model calls per minute per device IP. Reload the game after changing settings. Learners can still open tools directly. Review up to 500 learning events per island or delete them. The log describes in-game actions and cannot establish mastery. Generated requests in the inbox are selected from supported categories. Approval never executes code. An adult can export an edited development request separately.
 

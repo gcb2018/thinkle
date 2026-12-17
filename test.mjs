@@ -120,3 +120,13 @@ test("routes visit every landmark without crossing a cliff", () => {
   }
   assert.deepEqual(route({ x: 9, z: 11 }, { x: 28, z: -34 }), []);
 });
+
+import { parentNetwork } from "./parent-access.mjs";
+test("parent access accepts home Wi-Fi peers but excludes other subnets", () => {
+  const local = "10.0.1.148";
+  assert(parentNetwork("10.0.1.56", local));
+  assert(parentNetwork(local, local));
+  assert(!parentNetwork("10.0.11.56", local));
+  assert(!parentNetwork("192.168.10.1", local));
+  assert(!parentNetwork("10.0.1.56", "127.0.0.1"));
+});
