@@ -52,7 +52,9 @@ try {
   await click("Van dichtbij");
   await click("Eiland");
   await chat("een paars huis 3 bij 3");
+  await p.getByText("1 laag", { exact: true }).waitFor();
   await click("Hoger");
+  await p.getByText("2 lagen", { exact: true }).waitFor();
   await click("Met dak");
   await p.mouse.click(440, 280);
   await click("Plaatsen");
