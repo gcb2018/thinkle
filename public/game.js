@@ -1,3 +1,7 @@
+import { landscape } from "./island.js";
+import { explore } from "./explore.js";
+import { invitations } from "./invites.js";
+import { elevation, ground } from "./terrain.js";
 import { connect } from "./storage.js";
 import { director } from "./director.js";
 import { feedback } from "./feedback.js";
@@ -21,7 +25,6 @@ state.version = 1;
 state.look ??= { shirt: 0, style: 0, skin: 0, hair: 0, hat: 0 };
 let studio = null,
   closet = false,
-  offer = null,
   project = null,
   openActivity = null;
 function flash(pass, message, filter) {
@@ -74,45 +77,7 @@ function tree(g, x, z, y = 0) {
       ball,
     );
 }
-shape(base, 10, -0.85, 8, 22, 1.1, 18, "#c28e63");
-shape(base, 10, -0.35, 8, 22, 0.55, 18, "#ffe095");
-shape(base, 10, -0.15, 8, 21, 0.28, 17, "#8bcf75");
-for (let i = 0; i < 320; i++)
-  shape(
-    base,
-    (i % 20) + 0.5,
-    0,
-    Math.floor(i / 20) + 0.5,
-    0.987,
-    0.03,
-    0.987,
-    (i + Math.floor(i / 20)) % 2 ? "#9dda78" : "#95d573",
-  );
-for (let i = 0; i < 8; i++) tree(base, 1 + i * 2.6, -0.42);
-for (let i = 0; i < 5; i++) tree(base, -0.58, 2 + i * 2.55);
-for (let i = 0; i < 90; i++)
-  shape(
-    base,
-    10 + Math.sin(i * 17) * 21,
-    -0.8,
-    8 + Math.cos(i * 13) * 18,
-    0.4 + (i % 4) * 0.28,
-    0.04,
-    0.14,
-    "#dcfbff",
-  );
-for (let i = 0; i < 40; i++)
-  shape(
-    base,
-    i % 2 ? 20.24 : i / 2,
-    0.11,
-    i % 2 ? i * 0.39 : 16.2,
-    0.22,
-    0.21,
-    0.22,
-    ["#fff", "#ff8aa3", "#ffcf43"][i % 3],
-    ball,
-  );
+const island = landscape(base);
 const hero = new T.Group(),
   pip = new T.Group();
 scene.add(hero, pip);
@@ -124,76 +89,84 @@ for (let a of [-1, 1]) {
 shape(pip, 0, 0, 0, 0.84, 0.74, 0.66, "#ffbe34", ball);
 shape(pip, 0, -0.08, 0.34, 0.15, 0.09, 0.13, "#ec7840", ball);
 let cutaway = null,
-  focusOn = null,
-  topView = false,
-  scale = 1,
-  dirty = true;
-function camera() {
-  let w = innerWidth,
-    h = innerHeight,
-    r = Math.max((24 * h) / w, 14) / scale;
-  renderer.setSize(w, h);
-  Object.assign(cam, {
-    left: (-r * w) / h,
-    right: (r * w) / h,
-    top: r,
-    bottom: -r,
-    near: 0.1,
-    far: 200,
-  });
-  cam.position.set(topView ? 10 : 21, 40, topView ? 8.001 : 39);
-  cam.lookAt(10, 0, 8);
-  if (focusOn) {
-    cam.position.x += focusOn.x + focusOn.w / 2 - 10;
-    cam.position.z += focusOn.z + focusOn.d / 2 - 8;
-  }
-  cam.setViewOffset(w, h, 74, 25, w, h);
-  cam.updateProjectionMatrix();
-  dirty = true;
-}
-onresize = camera;
-camera();
-$("view").onclick = () => {
-  topView = !topView;
-  $("view").textContent = topView ? "◇ Verkennen" : "⌗ Bovenaanzicht";
-  camera();
-};
-$("zoom").onclick = () => {
-  scale = Math.min(3, scale + 0.2);
-  camera();
-};
-$("out").onclick = () => {
-  scale = Math.max(0.65, scale - 0.2);
-  if (scale <= 1) focusOn = null;
-  camera();
-};
-const keys = new Set();
-onkeydown = (e) => {
-  if (e.target.tagName !== "INPUT") keys.add(e.key.toLowerCase());
-};
-onkeyup = (e) => keys.delete(e.key.toLowerCase());
-onblur = () => keys.clear();
-let last = 0;
-function animate(t) {
-  requestAnimationFrame(animate);
-  if (t - last < 40 && !dirty) return;
-  last = t;
-  dirty = false;
-  let p = hero.position;
-  for (const [k, v, dx, dz] of [
-    ["a", "arrowleft", -1, 0],
-    ["d", "arrowright", 1, 0],
-    ["w", "arrowup", 0, -1],
-    ["s", "arrowdown", 0, 1],
-  ])
-    if (keys.has(k) || keys.has(v)) {
-      p.x = Math.max(0.3, Math.min(19.7, p.x + dx * 0.17));
-      p.z = Math.max(0.3, Math.min(15.7, p.z + dz * 0.17));
+  focusOn = null;
+const prompts = invitations({
+  learning,
+  pip,
+  cam,
+  start,
+  objects: () => {
+    const p = hero.position;
+    const dist = (o) => Math.hypot(o.x + o.w / 2 - p.x, o.z + o.d / 2 - p.z);
+    return state.items
+      .filter((o) => o.id === selected || dist(o) < 18)
+      .sort((a, b) =>
+        a.id === selected ? -1 : b.id === selected ? 1 : dist(a) - dist(b),
+      );
+  },
+  open: (o, t) => {
+    reset();
+    selected = o.id;
+    focusOn = o;
+    render();
+    openActivity(t);
+  },
+});
+const controls = explore({
+  hero,
+  pip,
+  scene,
+  cam,
+  renderer,
+  island,
+  say,
+  follow: () =>
+    focusOn
+      ? {
+          x: focusOn.x + focusOn.w / 2,
+          y: elevation(focusOn.x, focusOn.z),
+          z: focusOn.z + focusOn.d / 2,
+        }
+      : null,
+  onWalk: () => {
+    if (focusOn) {
+      focusOn = null;
+      controls.setZoom(1);
     }
-  pip.position.set(p.x + 1, 1.3 + 0.16 * Math.sin(t / 430), p.z);
-  renderer.render(scene, cam);
-}
-requestAnimationFrame(animate);
+    if (!draft && !investigation && !studio && (selected || closet)) {
+      reset();
+      selected = null;
+      render();
+    }
+  },
+  onIdle: (active, t) =>
+    prompts.idle(
+      active ||
+        draft ||
+        studio ||
+        closet ||
+        investigation ||
+        document.hidden ||
+        document.activeElement?.tagName === "INPUT" ||
+        !$("tools").hidden ||
+        $("panel").querySelector("details[open]"),
+      t,
+    ),
+});
+const toggleTools = (show) => {
+  $("tools").hidden = !show;
+  $("kit").setAttribute("aria-expanded", String(show));
+};
+$("kit").onclick = () => toggleTools($("tools").hidden);
+$("tools").addEventListener("click", () => toggleTools(false));
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#invite")) prompts.busy();
+  if (!e.target.closest("#tools,#kit")) toggleTools(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (!e.target.closest("#invite")) prompts.busy();
+  if (e.key === "Escape") toggleTools(false);
+});
 const colors = {
   turquoise: "#39ced3",
   blauw: "#528de5",
@@ -224,7 +197,7 @@ function draw() {
   ]) {
     const { x, z, w, d, kind, color } = o,
       g = new T.Group();
-    g.position.set(x, 0, z);
+    g.position.set(x, elevation(x + w / 2, z + d / 2), z);
     world.add(g);
     g.userData.id = o.id;
     const block = (...a) => shape(g, ...a);
@@ -370,7 +343,7 @@ function draw() {
       m.dispose();
       decals.delete(seed);
     }
-  dirty = true;
+  island.clearPlots([...state.items, ...(draft ? [draft] : [])]);
 }
 function reset() {
   $("feedback").hidden = true;
@@ -379,7 +352,7 @@ function reset() {
   learning.skip();
   studio = null;
   closet = false;
-  offer = null;
+  prompts.busy();
   draft = null;
   move = false;
   marks.clear();
@@ -397,28 +370,7 @@ function commit(o, message, remove = false) {
   }
   selected = remove ? null : o.id;
   reset();
-  if (
-    !remove &&
-    (!o.small || o.kind === "Pizza") &&
-    !message.includes("tegels")
-  ) {
-    offer = learning.opportunity(o, available(o));
-    if (offer && message === "Mooi plekje!") {
-      const invitations = {
-        Breuken: "Zullen we de tuin delen met de bijen?",
-        Geld: "Zullen we samen een pizza bestellen?",
-        Procenten: "Kun je een deel van je ontwerp versieren?",
-        Delen: "Zullen we de rekening delen?",
-      };
-      message =
-        offer.skips >= 2
-          ? "Zullen we samen iets kleins proberen?"
-          : invitations[offer.topic] ||
-            "Ik heb een idee voor je " +
-              o.kind.toLowerCase() +
-              ". Kijk rechts!";
-    }
-  }
+  if (!remove) prompts.soon();
   save();
   say(message);
   render();
@@ -439,10 +391,10 @@ $("undo").onclick = () => {
   say("Zo was het eerst.");
 };
 function start(kind, w, d, color, pattern) {
+  controls.stop();
   if (focusOn) {
     focusOn = null;
-    scale = 1;
-    camera();
+    controls.setZoom(1);
   }
   if (state.items.length >= 160)
     return say("Je eiland is vol. Maak eerst wat ruimte.");
@@ -467,8 +419,8 @@ function start(kind, w, d, color, pattern) {
     kind,
     w,
     d,
-    x: Math.floor((20 - w) / 2),
-    z: Math.floor((16 - d) / 2),
+    x: Math.round(hero.position.x - w / 2),
+    z: Math.round(hero.position.z - d / 2),
     small,
     n: small || kind === "Tuin" ? w * d : 0,
     color:
@@ -487,7 +439,7 @@ function start(kind, w, d, color, pattern) {
       ][kinds.indexOf(kind)],
   };
   move = true;
-  say("Klik op het gras om je ontwerp te verplaatsen. Kies daarna Plaatsen.");
+  say("Klik op vlak gras of sneeuw om te bouwen. Kies daarna Plaatsen.");
   render();
 }
 function btn(parent, label, fn, cls = "") {
@@ -594,7 +546,7 @@ function help() {
     return say("Kies een huis, tuin of zwembad om te meten.");
   if (!gaps(o))
     return say(
-      "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Kies Oppervlakte of Omtrek.",
+      "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Vraag me naar de oppervlakte of omtrek.",
     );
   if (!o.n) {
     cutaway = selected;
@@ -654,12 +606,9 @@ function render() {
   }
   add("h2", o ? o.kind : "Mijn eiland");
   if (!o) {
-    add(
-      "p",
-      "Kies links iets om te bouwen. Klik op het eiland om rond te lopen.",
-    );
-    add("small", "Je kunt ook lopen met de pijltjestoetsen.");
-    add("p", "Breuken ontdekken? Plant een tuin of organiseer een pizzafeest.");
+    add("p", "Loop met de pijltjestoetsen of klik op je bestemming.");
+    add("small", "Sleep om rond te kijken. Scroll om in te zoomen.");
+    add("p", "Open de kaart om het bos, het meer en de berg te verkennen.");
     add("small", "Eiland " + headers["X-Plot"].slice(0, 6));
     const ideas = add("details", "");
     add("summary", "Ideeën van Pip", ideas);
@@ -671,6 +620,8 @@ function render() {
         row(),
         b.kind + " · " + b.w + " × " + b.d + (gaps(b) ? " · bezig" : ""),
         () => {
+          controls.stop();
+          focusOn = b;
           selected = b.id;
           render();
         },
@@ -743,7 +694,9 @@ function render() {
     )
       add(
         "p",
-        "Kies een vrije plek op het gras. Laat bij het zwembad één meter vrij tussen gebouwen.",
+        !ground(o)
+          ? "Kies vlak gras of de vlakke sneeuw op de top."
+          : "Kies een vrije plek. Laat rond het zwembad één meter vrij.",
       );
     else
       btn(
@@ -809,15 +762,13 @@ function render() {
   if (!investigation && (!o.small || o.kind === "Pizza")) {
     const focus = btn(row(), "Van dichtbij", () => {
       focusOn = o;
-      scale = Math.min(3, 18 / Math.max(o.w, o.d));
-      camera();
+      controls.setZoom(Math.min(3, 18 / Math.max(o.w, o.d)));
       render();
     });
     if (focusOn)
       btn(focus.parentElement, "Eiland", () => {
         focusOn = null;
-        scale = 1;
-        camera();
+        controls.setZoom(1);
         render();
       });
 
@@ -826,21 +777,7 @@ function render() {
         cutaway = cutaway === o.id ? null : o.id;
         render();
       });
-    const opt = available(o);
-    if (offer && opt.includes(offer.topic)) {
-      const t = offer.topic;
-      const prompt = row();
-      btn(prompt, "✦ Pip · " + t, () => openActivity(t), "suggest");
-      btn(prompt, "Later", () => {
-        learning.decline(o, t);
-        offer = null;
-        say("Prima! Jij kiest wat je wilt bouwen.");
-        render();
-      });
-    }
-    const a = row();
-    for (const t of opt.filter((t) => !["Oppervlakte", "Omtrek"].includes(t)))
-      btn(a, t, () => play(t));
+    btn(row(), "✦ Vraag Pip om een idee", () => prompts.ask(o));
   }
   if (!o.small) {
     if (!investigation) {
@@ -881,9 +818,7 @@ function render() {
       });
     }
     add("p", o.w + " × " + o.d + " meter");
-    const r = row();
-    btn(r, "Oppervlakte", () => begin(false));
-    btn(r, "Omtrek", () => begin(true));
+
     if (investigation) {
       const task = investigation,
         { border } = task,
@@ -1074,14 +1009,15 @@ function render() {
     reset();
     selected = null;
     focusOn = null;
-    scale = 1;
-    camera();
+    controls.setZoom(1);
     render();
     say("Je kunt altijd verder bouwen.");
   });
 }
 const ray = new T.Raycaster();
 renderer.domElement.onclick = (e) => {
+  if (controls.dragged()) return;
+  controls.stop();
   ray.setFromCamera(
     new T.Vector2(
       (2 * e.clientX) / innerWidth - 1,
@@ -1089,10 +1025,7 @@ renderer.domElement.onclick = (e) => {
     ),
     cam,
   );
-  const point = ray.ray.intersectPlane(
-    new T.Plane(new T.Vector3(0, 1, 0), 0),
-    new T.Vector3(),
-  );
+  const point = ray.intersectObjects(island.tiles, false)[0]?.point;
   if (!point) return;
   if (move) {
     draft.x = Math.round(point.x - draft.w / 2);
@@ -1140,11 +1073,12 @@ renderer.domElement.onclick = (e) => {
     reset();
     selected = id;
     render();
-  } else if (point.x >= 0 && point.x < 20 && point.z >= 0 && point.z < 16) {
-    hero.position.set(point.x, 0, point.z);
-    reset();
-    selected = null;
-    render();
+  } else if (!investigation) {
+    if (controls.go(point.x, point.z)) {
+      reset();
+      selected = null;
+      render();
+    }
   }
 };
 function startProject(key, color) {
@@ -1162,8 +1096,14 @@ function startProject(key, color) {
 let turnNumber = 0;
 $("chat").onsubmit = async (e) => {
   e.preventDefault();
-  let s = $("idea").value.toLowerCase();
+  let s = $("idea").value.toLowerCase().trim();
+  $("idea").blur();
+  controls.stop();
   $("idea").value = "";
+  if (openActivity && current()) {
+    const t = available(current()).find((t) => t.toLowerCase() === s);
+    if (t) return openActivity(t);
+  }
   let { kind, c, pattern, feature } = parse(s, kinds, colors);
   const turn = ++turnNumber,
     object = current(),

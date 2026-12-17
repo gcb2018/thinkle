@@ -302,15 +302,147 @@
   </style>
   <output hidden id="feedback" aria-live="polite"></output>
   <header>
-    <strong>Thinkle</strong><span id="status"></span
-    ><button id="undo">↶ Terug</button><button id="view">⌗ Bovenaanzicht</button
-    ><button id="zoom">＋</button><button id="out">−</button>
+    <strong>Thinkle</strong>
+    <button id="kit" aria-controls="tools" aria-expanded="false">
+      🧰 Bouwen ▾
+    </button>
+    <button id="mapToggle">Kaart</button><span id="zone"></span
+    ><span id="status"></span><button id="undo">↶ Terug</button
+    ><button id="view">⌗ Bovenaanzicht</button><button id="zoom">＋</button
+    ><button id="out">−</button>
   </header>
-  <nav id="tools"></nav>
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+    body > canvas {
+      touch-action: none;
+    }
+    header {
+      background: #fffdf3ef;
+      box-shadow: 0 6px 25px #15453120;
+      border-radius: 22px;
+      padding: 5px 12px;
+    }
+    header button {
+      box-shadow: none;
+      background: #ecf0df;
+    }
+    #kit {
+      background: #246355;
+      color: white;
+    }
+    #kit:hover,
+    #kit[aria-expanded="true"] {
+      background: #377c68;
+    }
+    #tools {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      background: #fffdf3;
+      padding: 12px;
+      border-radius: 20px;
+      box-shadow: 0 8px 26px #17394438;
+      z-index: 5;
+      top: 82px;
+    }
+    #tools button {
+      background: #eff4e6;
+      box-shadow: none;
+    }
+    #tools button:hover {
+      background: #ffde84;
+    }
+    #invite {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      width: 260px;
+      box-shadow: 0 4px 24px #30402f45;
+      border-radius: 22px;
+      padding: 14px 18px;
+      background: #fffbea;
+      z-index: 4;
+    }
+    #invite:after {
+      content: "";
+      position: absolute;
+      bottom: -12px;
+      left: 45%;
+      border-top: 13px solid #fffbea;
+      border-left: 12px solid transparent;
+      border-right: 12px solid transparent;
+    }
+    #invite button {
+      padding: 7px 12px;
+    }
+    #mapDialog {
+      border: 0;
+      border-radius: 24px;
+      padding: 22px;
+      background: #fffbea;
+      color: #224c48;
+      max-height: 92vh;
+    }
+    #mapDialog::backdrop {
+      background: #172d3780;
+    }
+    #atlas {
+      width: min(60vw, 65vh, 560px);
+      border-radius: 16px;
+      cursor: crosshair;
+      margin: 10px auto;
+    }
+    #landmarks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #landmarks button {
+      background: #e5efdc;
+      font-size: 14px;
+      padding: 7px 10px;
+    }
+    #closeMap {
+      float: right;
+    }
+    #zone {
+      font-weight: bold;
+      font-size: 14px;
+    }
+    @media (max-width: 1050px) {
+      header {
+        gap: 4px;
+      }
+      header button {
+        padding: 7px;
+        font-size: 13px;
+      }
+      #zone {
+        display: none;
+      }
+    }
+  </style>
+  <nav hidden id="tools"></nav>
+  <section id="invite" hidden aria-live="polite">
+    <b>✦ Pip</b>
+    <p id="prompt"></p>
+    <button id="accept" class="go">Ja, leuk!</button>
+    <button id="later">Later</button>
+  </section>
+  <dialog id="mapDialog">
+    <button id="closeMap">Sluiten</button>
+    <h2>Mijn eiland</h2>
+    Kies een plek om erheen te lopen.<canvas
+      id="atlas"
+      width="520"
+      height="416"
+    ></canvas>
+    <div id="landmarks"></div>
+  </dialog>
   <aside id="panel"></aside>
   <footer>
     <b>✦ Pip</b>　<span aria-live="polite" id="say"
-      >Wat wil je vandaag maken? Kies iets links of vertel me je idee!</span
+      >Wat wil je vandaag maken? Kies Bouwen of vertel me je idee!</span
     >
     <form id="chat">
       <input

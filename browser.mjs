@@ -10,6 +10,11 @@ try {
   p.setDefaultTimeout(5000);
   await p.goto(process.env.URL || "http://10.0.1.148:5067");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  const chat = async (msg) => {
+    await p.fill("#idea", msg);
+    await p.press("#idea", "Enter");
+  };
+  await p.waitForSelector("body>canvas");
   await p.fill("#idea", "zwembad 8 bij 4");
   await p.press("#idea", "Enter");
   await click("Plaatsen");
@@ -23,10 +28,10 @@ try {
   await click("Help");
   await click("⌗ Bovenaanzicht");
   await p.waitForTimeout(300);
-  await p.mouse.click(633, 415);
-  await p.mouse.click(633, 415);
+  await p.mouse.click(624, 432);
+  await p.mouse.click(624, 432);
   assert.match(await p.innerText("#say"), /Geteld: 1/);
-  await p.mouse.click(660, 415);
+  await p.mouse.click(651, 442);
   assert.match(await p.innerText("#say"), /2 lege/);
   await p.fill("#qty", "2");
   await click("Erbij leggen");
@@ -38,7 +43,7 @@ try {
   }
   await p.reload();
   await p.getByText("Zwembad · 8").click();
-  await click("Omtrek");
+  await chat("Omtrek");
   assert.doesNotMatch(await p.innerText("#say"), /24 m/);
   await p.fill("#prediction", "24");
   await click("Test");
@@ -48,13 +53,13 @@ try {
   await p.press("#idea", "Enter");
   await click("⌗ Bovenaanzicht");
   await p.waitForTimeout(300);
-  await p.mouse.click(450, 215);
+  await p.mouse.click(320, 155);
   await click("Plaatsen");
   for (const [label, correct, wrong] of [
     ["Oppervlakte", 20, 16],
     ["Omtrek", 18, 20],
   ]) {
-    await click(label);
+    await chat(label);
     const prompt = () => p.innerText("#say");
     assert.doesNotMatch(await prompt(), /18|20|=/);
     await click("Kies een aanpak");

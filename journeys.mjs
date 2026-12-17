@@ -33,12 +33,12 @@ const feedback = async (type) => {
 page.setDefaultTimeout(4500);
 try {
   await page.goto(url);
-  await page.waitForSelector("#tools button");
+  await page.waitForSelector("body>canvas");
   await shot("start");
   await chat("een tuin 5 bij 4");
   await click("Plaatsen");
   await saved();
-  await click("Breuken");
+  await chat("Breuken");
   for (let i = 1; i <= 9; i++) await click("Vak " + i);
   await click("Controleer");
   await feedback("retry");
@@ -50,10 +50,10 @@ try {
   await click("Bewaar ontwerp");
   await saved();
   await shot("gardenDone");
-  await click("Procenten");
+  await chat("Procenten");
   await click("Help");
   await click("Verder spelen");
-  await click("Oppervlakte");
+  await chat("Oppervlakte");
   await page.fill("#prediction", "16");
   await click("Test");
   await feedback("retry");
@@ -66,14 +66,14 @@ try {
   await page.mouse.click(475, 270);
   await click("Plaatsen");
   await saved();
-  await click("Kommagetallen");
+  await chat("Kommagetallen");
   await page.locator(".pizza").click({ position: { x: 97, y: 35 } });
   await click("Vergelijk");
   assert.match(await page.innerText(".legend"), /1\/10 = 0,1 = 10%/);
   await shot("pizza");
   await click("Serveer");
   await saved();
-  await click("Geld");
+  await chat("Geld");
   await page.fill("#priceAnswer", "8");
   await click("Controleer");
   await feedback("retry");
@@ -81,24 +81,25 @@ try {
   await click("Controleer");
   await feedback("success");
   await click("Verder spelen");
-  await click("Delen");
+  await chat("Delen");
   await page.fill("#priceAnswer", "5");
   await click("Controleer");
   await feedback("success");
   await click("Verder spelen");
-  await click("Vermenigvuldigen");
+  await chat("Vermenigvuldigen");
   await page.fill("#priceAnswer", "8");
   await click("Controleer");
   await feedback("success");
   await click("Verder spelen");
   await chat("achtbaan");
   await click("Bewaar idee: Achtbaan");
+  await click("🧰 Bouwen ▾");
   await click("✿ Kleding");
   await page.getByText("›", { exact: true }).first().click();
   await saved();
   await click("Klaar");
   await page.reload();
-  await page.waitForSelector("#tools button");
+  await page.waitForSelector("body>canvas");
   const snapshot = await page.evaluate(
     async () =>
       await (

@@ -2,9 +2,19 @@
 
 A Dutch creative learning world for desktop browsers on a trusted home network. Open [Thinkle](http://10.0.1.148:5067) with WebGL 2. Use the same browser profile and URL next time. The browser holds a random island key. Clearing site data or using private browsing can lose access to that island.
 
+## Explore
+
+The original 20 × 16 plot remains in the meadow. The coastline now encloses about 33,200 square metres. Buildings use the same metre grid even when the camera rotates.
+
+- Hold arrow keys or WASD to walk relative to the camera. Click open ground to walk there. Use Kaart for a longer trip and press a movement key to take over.
+- Drag the view to turn and tilt. Scroll or use + and − to zoom. Bovenaanzicht gives a straight-down view.
+- Follow the golden Bergpad to Sneeuwtop. Build on flat grass or the summit. The lake is wadeable. The sea and steep mountainsides block travel. Natural trees are scenery and give way to building plans.
+- Open Bouwen to choose a project or clothing. Pip suggests one activity at a time near the character, with Ja, leuk! and Later. On a selected project, ask Pip for an idea or type a topic name in chat.
+- The avatar's last stop is local to this browser. Project saves still use the server.
+
 ## Try it
 
-- **Tuin** — place a 5 × 4 garden. Choose Breuken, plant a design, compare the selected share and press Controleer. Bewaar ontwerp keeps the flowers even if you leave the challenge. Maak een hek turns a perimeter check into a fence.
+- **Tuin** — place a 5 × 4 garden. Accept Pip’s invitation or type Breuken, plant a design, compare the selected share and press Controleer. Bewaar ontwerp keeps the flowers even if you leave the challenge. Maak een hek turns a perimeter check into a fence.
 - **Pizza** — pick slices, compare fractions, decimal commas and percentages, then serve them. Try Geld, Delen, Vermenigvuldigen and Korting. Enter money with a decimal comma.
 - **Zwembad** — ask for “zwembad 8 bij 4”. Try 30 tiles, inspect the gaps, request help, count squares and add more. Short and long orders show their consequences.
 - **Huis** — adjust levels, add a roof and switch to Kijk binnen for a cutaway. Try different furniture, shapes and generated floor stamps. Rotate a sofa or bed while placing it.
@@ -37,6 +47,7 @@ In another terminal, with the local model installed and ready, run
 export URL=http://127.0.0.1:5167 TEST_DB=/private/tmp/thinkle-testing.sqlite
 node check-ops.mjs
 npm run journeys
+node exploration.mjs
 ```
 
 The operations test changes the test server's settings and restores them. Browser journeys create synthetic worlds, review the test proposal, simulate a dropped save and check persisted results.

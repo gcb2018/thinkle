@@ -29,8 +29,8 @@ export function validItem(o) {
     !integer(o.id, 1, Number.MAX_SAFE_INTEGER) ||
     !integer(o.w, 1, 16) ||
     !integer(o.d, 1, 14) ||
-    !integer(o.x, 0, 19) ||
-    !integer(o.z, 0, 15) ||
+    !integer(o.x, -120, 139) ||
+    !integer(o.z, -96, 111) ||
     !integer(o.n, 0, area(o))
   )
     return false;

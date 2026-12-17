@@ -13,7 +13,7 @@ test("clearance, plot bounds and decoration", () => {
   const room = { id: 2, x: 1, z: 5, w: 5, d: 4 };
   assert(!fits(room, [pool]));
   assert(fits({ ...room, x: 0 }, [pool]));
-  assert(!fits({ ...room, x: -1 }, []));
+  assert(!fits({ ...room, x: -160 }, []));
   assert(fits({ ...room, x: 3, small: true }, [pool]));
 });
 import {
@@ -73,7 +73,7 @@ test("reject invalid designs and duplicate IDs, support existing saves", () => {
     { kind: "Unknown" },
     { w: 0 },
     { extra: true },
-    { x: -1 },
+    { x: -160 },
   ])
     assert(!validWorld({ items: [{ ...o, ...props }] }));
   assert(!validWorld({ items: [o, o] }));
@@ -82,4 +82,41 @@ test("reject invalid designs and duplicate IDs, support existing saves", () => {
       items: [o, ...additions({ ...o, design: 1 }, projectFor("strand"))],
     }),
   );
+});
+import {
+  places,
+  elevation,
+  ground,
+  walkable,
+  route,
+  region,
+  coast,
+} from "./public/terrain.js";
+test("home stays flat, summit supports builds and cliffs and water reject them", () => {
+  assert(ground({ x: 0, z: 0, w: 20, d: 16 }));
+  assert.equal(elevation(52, -34), 18);
+  assert(fits({ id: 9, x: 48, z: -37, w: 8, d: 6 }, []));
+  assert(!fits({ id: 9, x: -26, z: -19, w: 4, d: 2 }, []));
+  assert(!walkable(28, -34));
+  assert(walkable(-26, -19));
+  assert(!walkable(-120, -92));
+  assert.equal(region(...places.Strand), "Strand");
+  let count = 0;
+  for (let x = -120; x < 140; x++)
+    for (let z = -96; z < 112; z++) count += coast(x, z) > 0;
+  assert(count > 31000 && count < 35000);
+});
+test("routes visit every landmark without crossing a cliff", () => {
+  for (const [x, z] of Object.values(places)) {
+    let p = { x: 9, z: 11 };
+    for (const q of route(p, { x, z })) {
+      for (let i = 1; i <= 12; i++)
+        assert(
+          walkable(p.x + ((q.x - p.x) * i) / 12, p.z + ((q.z - p.z) * i) / 12),
+        );
+      p = q;
+    }
+    assert.deepEqual(p, { x, z });
+  }
+  assert.deepEqual(route({ x: 9, z: 11 }, { x: 28, z: -34 }), []);
 });

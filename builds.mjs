@@ -27,11 +27,11 @@ const snapshot = async () => {
 };
 try {
   await p.goto(process.env.URL || "http://10.0.1.148:5067");
-  await p.waitForSelector("#tools button");
+  await p.waitForSelector("body>canvas");
   await chat("Organiseer een feestje met eten en drinken");
   await click("Plaatsen");
   assert.equal((await snapshot()).items.length, 4);
-  await click("Korting");
+  await chat("Korting");
   await p.fill("#priceAnswer", "9,00");
   await click("Controleer");
   await p.waitForSelector("#feedback[data-outcome=success]");
@@ -72,7 +72,7 @@ try {
   assert.equal((await snapshot()).items[2].rot, 1);
   assert(interrupted);
   await p.reload();
-  await p.waitForSelector("#tools button");
+  await p.waitForSelector("body>canvas");
   assert.deepEqual(errors, []);
   console.log(
     "PASS compound AI project, undo, discount, perimeter fence, generated pattern, floors and furniture",

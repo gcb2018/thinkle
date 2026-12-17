@@ -138,9 +138,20 @@ export function wardrobe(hero, shape, ball, look) {
   ];
   hero.clear();
   for (const a of [-1, 1]) {
-    shape(hero, a * 0.16, 0.23, 0, 0.24, 0.44, 0.27, "#33466b");
-    shape(hero, a * 0.16, 0.1, 0.07, 0.29, 0.19, 0.4, "#fff");
-    shape(hero, a * 0.36, 0.68, 0, 0.2, 0.4, 0.3, skin[look.skin], ball);
+    shape(hero, a * 0.16, 0.23, 0, 0.24, 0.44, 0.27, "#33466b").userData.step =
+      a;
+    shape(hero, a * 0.16, 0.1, 0.07, 0.29, 0.19, 0.4, "#fff").userData.foot = a;
+    shape(
+      hero,
+      a * 0.36,
+      0.68,
+      0,
+      0.2,
+      0.4,
+      0.3,
+      skin[look.skin],
+      ball,
+    ).userData.arm = a;
     if (look.style % 3 !== 1)
       shape(
         hero,
