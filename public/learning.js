@@ -17,6 +17,10 @@ export const defaults = {
 };
 export const number = (n) =>
   n.toLocaleString("nl-NL", { maximumFractionDigits: 2 });
+export const floorLabel = (n) => {
+  const f = n || 1;
+  return f + (f === 1 ? " laag" : " lagen");
+};
 export const euros = (cents) =>
   (cents / 100).toLocaleString("nl-NL", { style: "currency", currency: "EUR" });
 export function parseCents(s) {

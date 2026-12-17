@@ -23,9 +23,17 @@ import {
   equivalent,
   parseCents,
   defaults,
+  floorLabel,
 } from "./public/learning.js";
 import { validWorld } from "./public/safety.js";
 import { additions, projectFor } from "./public/companion.js";
+test("floor label inflects Dutch singular and plural", () => {
+  assert.equal(floorLabel(1), "1 laag");
+  assert.equal(floorLabel(2), "2 lagen");
+  assert.equal(floorLabel(3), "3 lagen");
+  assert.equal(floorLabel(undefined), "1 laag");
+  assert.equal(floorLabel(0), "1 laag");
+});
 test("tenths, decimals, percentages and cents", () => {
   assert.equal(equivalent(1, 10), "1/10 = 0,1 = 10%");
   assert.equal(equivalent(10, 100), "10/100 = 1/10 = 0,1 = 10%");

@@ -8,6 +8,7 @@ import { feedback } from "./feedback.js";
 import { activity, available } from "./studio.js";
 import { decorate, design, wardrobe, stamp } from "./creative.js";
 import { parse, additions, projectFor } from "./companion.js";
+import { floorLabel } from "./learning.js";
 import { kinds } from "./safety.js";
 import * as T from "./three.module.js";
 import { area, edge, gaps, fits } from "./math.js";
@@ -673,7 +674,7 @@ function render() {
     });
 
     const r = row();
-    add("span", (o.floors || 1) + " laag / lagen", r);
+    add("span", floorLabel(o.floors), r);
     btn(r, "Minder", () => {
       o.floors = Math.max(1, (o.floors || 1) - 1);
       render();

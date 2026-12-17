@@ -27,7 +27,7 @@ try {
   await p.waitForSelector("#newNote");
   await p.fill("#idea", "huis");
   await p.press("#idea", "Enter");
-  await p.waitForSelector("text=1 laag / lagen");
+  await p.waitForSelector('text="1 laag"');
   await p.keyboard.press("F1");
   const frame = () =>
     p.evaluate(async () => {
@@ -51,7 +51,7 @@ try {
   await p.waitForSelector("#note");
   const pos = await p.locator("#photo").boundingBox();
   const target = await p
-    .getByText("1 laag / lagen", { exact: true })
+    .getByText("1 laag", { exact: true })
     .boundingBox();
   const x = pos.x + ((target.x + 30) * pos.width) / 1366,
     y = pos.y + ((target.y + 10) * pos.height) / 768;
