@@ -25,7 +25,7 @@ try {
   await p.waitForSelector("#newNote");
   await p.fill("#idea", "huis");
   await p.press("#idea", "Enter");
-  await p.waitForSelector("text="1 laag"");
+  await p.waitForSelector('text="1 laag"');
   await p.keyboard.press("F1");
   await p.waitForSelector("#note");
   await p.keyboard.type("wasd");

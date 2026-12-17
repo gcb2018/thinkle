@@ -21,7 +21,7 @@ export const floorLabel = (n) => {
   const f = n || 1;
   return f + (f === 1 ? " laag" : " lagen");
 };
-export const euros =(cents) =>
+export const euros = (cents) =>
   (cents / 100).toLocaleString("nl-NL", { style: "currency", currency: "EUR" });
 export function parseCents(s) {
   const m = s.trim().match(/^€?\s*(\d{1,5})(?:[,.](\d{1,2}))?$/);
