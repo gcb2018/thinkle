@@ -1,0 +1,114 @@
+#devbar {
+  position: fixed;
+  bottom: 15px;
+  right: 18px;
+  display: flex;
+  gap: 6px;
+  z-index: 7;
+}
+#devbar button,
+#report button {
+  font: 600 14px system-ui;
+  cursor: pointer;
+  border: none;
+  color: #f5fbfc;
+  background: #203c42;
+  padding: 9px 13px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+#devbar button:hover,
+#report button:hover {
+  background: #356158;
+  transform: none;
+}
+#report {
+  position: fixed;
+  width: min(560px, 92vw);
+  max-height: 90vh;
+  padding: 18px;
+  background: #fffdf4;
+  border: none;
+  border-radius: 22px;
+  color: #234345;
+  box-sizing: border-box;
+  font: 15px/1.45 system-ui;
+  box-shadow: 0 12px 50px #08292955;
+}
+#report::backdrop {
+  background: #082c3559;
+}
+#report canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: none;
+}
+#report textarea {
+  width: 100%;
+  font: 16px/1.45 system-ui;
+  margin: 9px 0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #aac2b7;
+  resize: vertical;
+  box-sizing: border-box;
+}
+#report .line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#report .spacer {
+  flex: 1;
+}
+#report button[aria-pressed="true"],
+#report .send {
+  background: #ffd06a;
+  color: #243b38;
+}
+#report button:disabled {
+  opacity: 0.55;
+}
+#report small {
+  color: #4c6769;
+}
+#report .item {
+  border-top: 1px solid #ccd7cb;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+#report .item img {
+  max-width: 116px;
+  cursor: zoom-in;
+  border-radius: 8px;
+  float: right;
+  margin-left: 12px;
+}
+#report .item img.full {
+  max-width: 100%;
+  float: none;
+  cursor: zoom-out;
+}
+#report .item p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+#report [role="alert"] {
+  color: #a53621;
+}
+#devNotice {
+  position: fixed;
+  top: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #173f40;
+  color: white;
+  padding: 14px 20px;
+  z-index: 7;
+  border-radius: 14px;
+}

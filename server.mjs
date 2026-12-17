@@ -34,6 +34,8 @@ try {
   if (e.code !== "EEXIST") throw e;
 }
 const password = await readFile(adminPath);
+const development =
+  process.env.THINKLE_DEV === "1" ? await import("./dev/server.mjs") : null;
 const files = {
   "/": "public/index.html",
   "/ouders": "public/admin.html",
@@ -134,6 +136,8 @@ http
         ![address, "localhost", "macmini.local"].includes(host?.split(":")[0])
       )
         return send(403);
+      if (development && (path === "/dev" || path.startsWith("/dev/")))
+        return await development.developer(req, res, send, password);
       if (admin) {
         if (!parentNetwork(ip, address)) return send(403);
         if (

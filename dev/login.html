@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Thinkle · Playtest</title>
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 96vh;
+      background: #d9f0e2;
+      color: #234843;
+      font: 16px system-ui;
+    }
+    form {
+      background: #fffdf5;
+      border-radius: 20px;
+      padding: 34px;
+      width: min(78vw, 360px);
+    }
+    input,
+    button {
+      box-sizing: border-box;
+      font: inherit;
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #9db8a8;
+    }
+    button {
+      background: #19594b;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+  <form>
+    <small>THINKLE · DEVELOPER</small>
+    <h1>Playtest</h1>
+    <label
+      >Parent password<input
+        type="password"
+        required
+        autocomplete="current-password" /></label
+    ><button>Start playtest</button>
+    <p role="alert"></p>
+    <a href="/">Return to game</a>
+  </form>
+  <script src="/dev/login.js"></script>
+</html>
