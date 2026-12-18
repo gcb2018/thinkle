@@ -4,8 +4,11 @@ const b = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--enable-unsafe-swiftshader"],
 });
-const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-p.setDefaultTimeout(5000);
+const p = await b.newPage({
+  deviceScaleFactor: process.env.CI ? 0.35 : 1,
+  viewport: { width: 1280, height: 800 },
+});
+p.setDefaultTimeout(process.env.CI ? 30000 : 5000);
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 p.on("response", (r) => {
@@ -26,7 +29,7 @@ const snapshot = async () => {
   );
 };
 try {
-  await p.goto(process.env.URL || "http://10.0.1.148:5067");
+  await p.goto(process.env.URL || "http://127.0.0.1:5067");
   await p.waitForSelector("body>canvas");
   await chat("Organiseer een feestje met eten en drinken");
   await click("Plaatsen");

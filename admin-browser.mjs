@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 const url = process.env.URL;
 assert(url && process.env.TEST_DB, "Use an isolated URL and TEST_DB");
 const b = await chromium.launch({
-  channel: "chrome",
+  executablePath: process.env.CHROME,
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  const p = await b.newPage();
-  p.setDefaultTimeout(10000);
+  const p = await b.newPage({ deviceScaleFactor: process.env.CI ? 0.35 : 1 });
+  p.setDefaultTimeout(process.env.CI ? 30000 : 10000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();

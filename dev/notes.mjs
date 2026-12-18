@@ -107,7 +107,7 @@ export function notes(root = resolve(".devnotes"), api = factory) {
         "PNG: " + path(n, "png"),
         "State and note: " + path(n, "json"),
         "Captured build: " + n.commit,
-        "Keep attachments private. Do not copy them into Git or a PR. Fix only this report in a separate commit. Include the report text in the commit body. Run npm test and a focused regression check. Summarize the fix in the PR and job activity. Follow all normal Factory review gates. Do not deploy or edit the report files.",
+        "Keep attachments private. Do not copy them into Git or a PR. Fix only this report in a separate commit. Keep report text, local paths and identifying details out of commits, branch names and public messages. Run npm test and a focused regression check. Summarize the fix in the PR and job activity. Follow all normal Factory review gates. Do not deploy or edit the report files.",
       ].join("\n"),
     };
   }

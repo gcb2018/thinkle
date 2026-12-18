@@ -39,7 +39,8 @@ export async function developer(req, res, send, password) {
   const logged = session?.ip === ip && session.expires > Date.now();
   if (req.method === "POST") {
     if (
-      req.headers.origin !== "http://" + host ||
+      req.headers.origin !==
+        (req.socket.encrypted ? "https://" : "http://") + host ||
       req.headers["x-thinkle-action"] !== "playtest"
     )
       return send(403);

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Thinkle</title>
+  <style>
+    @font-face {
+      font-family: Nunito;
+      src: url(/nunito.woff2);
+    }
+    body {
+      background: #e8f4eb;
+      color: #173e38;
+      margin: auto;
+      padding: 6vh 5vw;
+      max-width: 760px;
+      font:
+        18px/1.5 Nunito,
+        system-ui;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    article {
+      background: white;
+      border-radius: 26px;
+      margin: 28px 0;
+      padding: clamp(20px, 5vw, 56px);
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 54px);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    a,
+    select {
+      display: inline-block;
+      background: #126856;
+      color: white;
+      border: 0;
+      text-decoration: none;
+      padding: 12px 20px;
+      margin: 6px 6px 6px 0;
+      border-radius: 14px;
+      font: inherit;
+      font-weight: bold;
+    }
+    select,
+    a + a {
+      color: #145142;
+      background: #d6ecdf;
+    }
+    b {
+      font-size: 28px;
+    }
+    small {
+      display: block;
+      margin-top: 22px;
+    }
+  </style>
+  <header>
+    <b>Thinkle</b
+    ><select aria-label="Language / Taal">
+      <option value="en">English</option>
+      <option value="nl">Nederlands</option>
+    </select>
+  </header>
+  <article lang="en">
+    <h1>What will you build first?</h1>
+    <p>
+      Try telling Pip “a pink house 6 by 4” or start a garden and grow flowers
+      on half of it. Drag to look around and click the ground to walk.
+    </p>
+    <a href="/">Play on my island</a><a href="/parents">Parent dashboard</a>
+    <small
+      >Each browser gets an island. On shared computers, choose Settings →
+      Switch player for each child. Parents can create profiles, set PINs and
+      generate link codes under Players.</small
+    >
+    <small
+      >Worlds, playtime, device category and exercise results stay on this
+      installation. Parents can turn off activity recording before play in
+      Settings. Find the parent key file in the launcher or your home folder.
+      Keep it private.</small
+    >
+    <small
+      ><a
+        target="_blank"
+        rel="noopener noreferrer"
+        href="https://github.com/gcb2018/thinkle/releases"
+        >Check for updates ↗</a
+      ></small
+    >
+  </article>
+  <article lang="nl" hidden>
+    <h1>Wat ga jij als eerste bouwen?</h1>
+    <p>
+      Vraag Pip om “een roze huis 6 bij 4” of begin een tuin en plant bloemen op
+      de helft. Sleep om rond te kijken en klik op de grond om te lopen.
+    </p>
+    <a href="/">Speel op mijn eiland</a><a href="/ouders">Voor ouders</a>
+    <small
+      >Elke browser krijgt een eiland. Gebruik Instellingen → Wissel speler voor
+      elk kind op een gedeelde computer. Ouders kunnen onder Spelers profielen
+      maken, pincodes instellen en koppelcodes aanmaken.</small
+    >
+    <small
+      >Werelden, speeltijd, apparaattype en oefenresultaten blijven op deze
+      installatie. Ouders kunnen de registratie vóór het spelen uitzetten onder
+      Instellingen. Het ouderwachtwoord staat in het bestand in je thuismap.
+      Houd het geheim.</small
+    >
+    <small
+      ><a
+        target="_blank"
+        rel="noopener noreferrer"
+        href="https://github.com/gcb2018/thinkle/releases"
+        >Controleer op updates ↗</a
+      ></small
+    >
+  </article>
+  <script type="module" src="/welcome.js"></script>
+</html>

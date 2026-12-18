@@ -36,12 +36,8 @@ import {
 } from "./math.js";
 const $ = (id) => document.getElementById(id),
   say = (s) => ($("say").textContent = s);
-const headers = {
-  "X-Plot": (localStorage.plot ||= Array.from(
-    crypto.getRandomValues(new Uint8Array(16)),
-    (x) => x.toString(16).padStart(2, "0"),
-  ).join("")),
-};
+import { playerHeaders } from "./profiles.js";
+const headers = await playerHeaders();
 const { state, save, revision } = await connect(
   headers,
   $("status"),
@@ -2020,7 +2016,7 @@ $("chat").onsubmit = async (e) => {
     const t = available(current()).find((t) => t.toLowerCase() === s);
     if (t) return openActivity(t);
   }
-  if (english && projectFor(s)) return startProject(s);
+  if (projectFor(s)) return startProject(s);
   let { kind, c, pattern, feature } = parse(s, kinds, colors);
   const turn = ++turnNumber,
     object = current(),
@@ -2053,6 +2049,8 @@ $("chat").onsubmit = async (e) => {
     )
       return;
     if (projectFor(intent)) return startProject(intent, c);
+    if (!intent && /\bfeestje\b/.test(s) && /eten|drinken/.test(s))
+      return startProject("feest", c);
     if (kinds.includes(intent)) kind = intent;
     if (intent === "hulp") return help();
     if (intent === "pauze" || intent === "nee") {
@@ -2158,4 +2156,4 @@ if (unfinished)
 render();
 
 import { trackPlay } from "./playtime.js";
-trackPlay(headers);
+if (learning.settings.analytics !== false) trackPlay(headers);

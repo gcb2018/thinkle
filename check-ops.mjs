@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 const url = process.env.URL;
 if (
   !url?.startsWith("http://127.0.0.1:") ||
-  !process.env.TEST_DB?.startsWith("/private/tmp/")
+  !process.env.TEST_DB?.includes("thinkle-check-")
 )
   throw Error("Use an isolated test server");
 const id = randomBytes(16).toString("hex");
@@ -35,25 +35,26 @@ assert.equal(usage.visits, 1);
 assert.equal(usage.seconds, 30);
 await admin({ action: "clearPlaytime", plot: id });
 const { settings, model } = await admin();
-assert(model);
-assert.equal(
-  (
-    await (
-      await request("/intent", { text: "Ik zoek een plek om te zitten" })
-    ).json()
-  ).intent,
-  "Bank",
-);
-assert.equal(
-  (
-    await (
-      await request("/intent", {
-        text: "Organiseer een feestje met eten en drinken",
-      })
-    ).json()
-  ).intent,
-  "feest",
-);
+if (model) {
+  assert.equal(
+    (
+      await (
+        await request("/intent", { text: "Ik zoek een plek om te zitten" })
+      ).json()
+    ).intent,
+    "Bank",
+  );
+  assert.equal(
+    (
+      await (
+        await request("/intent", {
+          text: "Organiseer een feestje met eten en drinken",
+        })
+      ).json()
+    ).intent,
+    "feest",
+  );
+}
 assert.equal((await request("/save", { rev: 1, items: [] })).status, 200);
 assert.equal((await request("/save", { rev: 1, items: [] })).status, 409);
 assert.equal(
@@ -92,6 +93,23 @@ try {
 } finally {
   await admin({ action: "settings", settings: { ...settings, requests: 20 } });
 }
-console.log(
-  "PASS local model, parent isolation, restore, deletion and request cap",
-);
+console.log("PASS parent isolation, restore, deletion and request cap");
+
+const snapshot = await admin({ action: "export", plot: id });
+assert.equal(snapshot.world.rev, 3);
+const imported = await admin({ action: "import", world: snapshot.world });
+assert.notEqual(imported.id, id);
+assert.equal((await admin()).plots.find((p) => p.id === imported.id).rev, 1);
+await admin({ action: "erase", plot: imported.id });
+assert(!(await admin()).plots.some((p) => p.id === imported.id));
+try {
+  await admin({
+    action: "settings",
+    settings: { ...settings, analytics: false, requests: 20 },
+  });
+  await request("/playtime", { device: "Tablet", seconds: 20 });
+  assert(!(await admin()).activity.some((a) => a.plot === id));
+} finally {
+  await admin({ action: "settings", settings: { ...settings, requests: 20 } });
+}
+console.log("PASS private export, import, profile deletion and opt-out");

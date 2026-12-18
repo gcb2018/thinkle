@@ -5,7 +5,10 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: ["--enable-unsafe-swiftshader"],
 });
-const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+const page = await browser.newPage({
+  deviceScaleFactor: process.env.CI ? 0.35 : 1,
+  viewport: { width: 1366, height: 768 },
+});
 const errors = [];
 page.on("pageerror", (err) => {
   errors.push(err.message);
@@ -14,7 +17,7 @@ page.on("pageerror", (err) => {
 page.on("response", (r) => {
   if (r.status() >= 400) errors.push([r.url(), r.status()]);
 });
-const url = process.env.URL || "http://10.0.1.148:5067";
+const url = process.env.URL || "http://127.0.0.1:5067";
 const click = (name) => page.getByRole("button", { name, exact: true }).click();
 const chat = async (msg) => {
   await page.fill("#idea", msg);
@@ -30,7 +33,7 @@ const saved = () => page.waitForSelector("text=✓ Opgeslagen");
 const feedback = async (type) => {
   await page.waitForSelector("#feedback[data-outcome=" + type + "]");
 };
-page.setDefaultTimeout(4500);
+page.setDefaultTimeout(process.env.CI ? 30000 : 4500);
 try {
   await page.goto(url);
   await page.waitForSelector("body>canvas");

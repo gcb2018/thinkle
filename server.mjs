@@ -3,6 +3,8 @@ import { init, ready, infer } from "./model.mjs";
 init()
   .then(() => console.log("Pip local model ready"))
   .catch(() => console.log("Pip using local dictionary"));
+import https from "node:https";
+import { family } from "./family.mjs";
 import http from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
@@ -13,6 +15,9 @@ import { validWorld, integer, kinds } from "./public/safety.js";
 process.umask(0o077);
 const file = process.env.THINKLE_DB || homedir() + "/.thinkle.sqlite";
 const db = new DatabaseSync(file);
+const isNew = !db
+  .prepare("SELECT name FROM sqlite_master WHERE name='saves'")
+  .get();
 db.exec(`
 CREATE TABLE IF NOT EXISTS nicknames(plot TEXT PRIMARY KEY, nickname TEXT);
 CREATE TABLE IF NOT EXISTS playtime(plot TEXT, day TEXT, device TEXT, seconds INTEGER, seen INTEGER, PRIMARY KEY(plot,day,device));
@@ -33,6 +38,23 @@ const config = () =>
   JSON.parse(
     db.prepare("SELECT data FROM config WHERE id=1").get()?.data || "null",
   ) || defaults;
+if (isNew)
+  db.prepare("INSERT INTO config VALUES(1,?)").run(
+    JSON.stringify({ ...defaults, retention: 30, analytics: true }),
+  );
+const profiles = family(db);
+function prune() {
+  const days = config().retention ?? 30;
+  db.prepare("DELETE FROM playtime WHERE day < date('now','localtime',?)").run(
+    "-" + (days - 1) + " days",
+  );
+  if (config().retention === undefined) return;
+  db.prepare("DELETE FROM learning WHERE json_extract(data,'$.time') < ?").run(
+    Date.now() - days * 86400000,
+  );
+}
+prune();
+setInterval(prune, 3600000).unref();
 const adminPath = file + ".parent";
 try {
   await writeFile(adminPath, randomBytes(18).toString("base64url"), {
@@ -43,13 +65,17 @@ try {
   if (e.code !== "EEXIST") throw e;
 }
 const password = await readFile(adminPath);
+if (password.length < 16) throw Error("Invalid parent key file");
 const development =
   process.env.THINKLE_DEV === "1" ? await import("./dev/server.mjs") : null;
 const files = {
+  "/welcome": "public/welcome.html",
+  "/welcome.js": "public/welcome.js",
   "/": "public/index.html",
   "/previews.webp": "public/previews.webp",
   "/game.css": "public/game.css",
   "/nunito.woff2": "public/nunito.woff2",
+  "/parents": "public/admin.html",
   "/ouders": "public/admin.html",
   "/three.module.js": "node_modules/three/build/three.module.js",
   "/three.core.js": "node_modules/three/build/three.core.js",
@@ -74,6 +100,9 @@ for (const name of [
   "admin",
   "playtime",
   "insights",
+  "profiles",
+  "admin-language",
+  "reports",
   "companion",
 ])
   files["/" + name + ".js"] = "public/" + name + ".js";
@@ -86,8 +115,10 @@ const rows = (id) =>
     .reverse()
     .map((r) => JSON.parse(r.data));
 const limit = new Map(),
+  failures = new Map(),
   calls = new Map();
 setInterval(() => {
+  failures.clear();
   limit.clear();
   calls.clear();
 }, 60000).unref();
@@ -118,8 +149,26 @@ function persist(id, state) {
     throw e;
   }
 }
-http
-  .createServer(async (req, res) => {
+const tls = process.env.THINKLE_CERT || process.env.THINKLE_KEY;
+const protocol = tls ? "https" : "http";
+const bind = process.env.HOST || "127.0.0.1";
+const port = Number(process.env.PORT || 5067);
+const container = process.env.THINKLE_CONTAINER === "1";
+const lan = process.env.THINKLE_LAN;
+if (bind !== "127.0.0.1" && !container && !lan)
+  throw Error("Set THINKLE_LAN to your trusted IPv4 subnet for family access");
+if (lan && !tls && process.env.THINKLE_ALLOW_HTTP !== "1")
+  throw Error(
+    "Family mode requires THINKLE_CERT and THINKLE_KEY, or explicit THINKLE_ALLOW_HTTP=1",
+  );
+const server = tls
+  ? https.createServer({
+      cert: await readFile(process.env.THINKLE_CERT),
+      key: await readFile(process.env.THINKLE_KEY),
+    })
+  : http.createServer();
+server
+  .on("request", async (req, res) => {
     const send = (status, body = "") => {
       res.writeHead(status);
       res.end(
@@ -132,6 +181,21 @@ http
       const path = req.url,
         ip = req.socket.remoteAddress,
         host = req.headers.host;
+      const address = req.socket.localAddress;
+      const origin = protocol + "://" + host;
+      if (
+        ![address, "localhost", "127.0.0.1", process.env.THINKLE_HOSTNAME]
+          .filter(Boolean)
+          .includes(host?.split(":")[0])
+      )
+        return send(403);
+      if (
+        !parentNetwork(ip, address, lan) &&
+        !(container && ["localhost", "127.0.0.1"].includes(host.split(":")[0]))
+      )
+        return send(403);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Referrer-Policy", "no-referrer");
       res.setHeader("Cache-Control", "no-store");
       res.setHeader(
         "Content-Security-Policy",
@@ -151,15 +215,10 @@ http
         return send(200, await readFile(files[path]));
       }
       const admin = path === "/admin";
-      const address = req.socket.localAddress;
-      if (
-        ![address, "localhost", "macmini.local"].includes(host?.split(":")[0])
-      )
-        return send(403);
       if (development && (path === "/dev" || path.startsWith("/dev/")))
         return await development.developer(req, res, send, password);
       if (admin) {
-        if (!parentNetwork(ip, address)) return send(403);
+        if ((failures.get(ip) || 0) >= 10) return send(429);
         if (
           req.method === "GET" &&
           req.headers.accept?.includes("text/html") &&
@@ -172,12 +231,27 @@ http
         if (
           supplied.length !== password.length ||
           !timingSafeEqual(supplied, password)
-        )
+        ) {
+          failures.set(ip, (failures.get(ip) || 0) + 1);
           return send(401);
+        }
       }
       const id = req.headers["x-plot"];
-      if (!admin && !/^[a-f0-9]{32}$/.test(id)) return send(403);
+      if (
+        path === "/access" &&
+        typeof id === "string" &&
+        /^[a-f0-9]{32}$/.test(id) &&
+        profiles.removed(id)
+      )
+        return send(410);
+      if (
+        !admin &&
+        path !== "/join" &&
+        !profiles.allowed(id, req.headers["x-player"])
+      )
+        return send(403);
       if (req.method === "GET") {
+        if (path === "/access") return send(200);
         if (path === "/profile")
           return send(200, { events: rows(id), settings: config() });
         if (path === "/save")
@@ -199,12 +273,16 @@ http
                 "SELECT * FROM playtime WHERE day >= date('now','localtime','-29 days') ORDER BY seen DESC",
               )
               .all(),
+            locks: db
+              .prepare("SELECT plot FROM locks")
+              .all()
+              .map((row) => row.plot),
             model: ready(),
             settings: config(),
             ideas: db.prepare("SELECT * FROM ideas").all(),
             plots: db
               .prepare(
-                "SELECT id,rev FROM saves UNION ALL SELECT DISTINCT plot,0 FROM learning WHERE plot NOT IN (SELECT id FROM saves)",
+                "SELECT id,rev FROM saves UNION SELECT plot,0 FROM learning WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM locks WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM nicknames WHERE plot NOT IN (SELECT id FROM saves)",
               )
               .all()
               .map(({ id, rev }) => ({
@@ -223,7 +301,7 @@ http
       }
       if (
         !["POST", "PUT"].includes(req.method) ||
-        req.headers.origin !== "http://" + host
+        req.headers.origin !== origin
       )
         return send(403);
       limit.set(ip, (limit.get(ip) || 0) + 1);
@@ -235,10 +313,18 @@ http
         if (body.length > 200000) return send(413);
       }
       const data = JSON.parse(body);
+      if (path === "/join") {
+        const access = profiles.join(ip, data);
+        return access ? send(200, access) : send(403);
+      }
+      if (!admin && !profiles.allowed(id, req.headers["x-player"]))
+        return send(403);
       if (admin) {
         const { action, feature, status, plot, rev, settings } = data;
         if (
           action === "settings" &&
+          [undefined, 7, 30, 90].includes(settings.retention) &&
+          [undefined, true, false].includes(settings.analytics) &&
           (settings.difficulty === undefined ||
             difficulties.includes(settings.difficulty)) &&
           Array.isArray(settings.topics) &&
@@ -249,10 +335,35 @@ http
           integer(settings.requests, 0, 60)
         ) {
           db.prepare("INSERT OR REPLACE INTO config VALUES(1,?)").run(
-            JSON.stringify(settings),
+            JSON.stringify({
+              ...settings,
+              analytics: settings.analytics !== false,
+            }),
           );
+          prune();
+        } else if (action === "export") {
+          return send(200, {
+            world: JSON.parse(
+              db.prepare("SELECT data FROM saves WHERE id=?").get(plot)?.data ??
+                "null",
+            ),
+            events: rows(plot),
+            play: db
+              .prepare(
+                "SELECT day,device,seconds,visits,seen FROM playtime WHERE plot=?",
+              )
+              .all(plot),
+          });
+        } else if (action === "import" && validWorld(data.world)) {
+          const id = randomBytes(16).toString("hex");
+          if (!persist(id, { ...data.world, rev: 1 })) return send(400);
+          return send(200, { id });
+        } else if (["create", "erase", "pin", "pair"].includes(action)) {
+          const outcome = profiles.manage(data);
+          return outcome ? send(200, outcome) : send(422);
         } else if (
           action === "nickname" &&
+          !profiles.removed(plot) &&
           /^[a-f0-9]{32}$/.test(plot) &&
           typeof data.name === "string" &&
           data.name.length <= 32
@@ -315,6 +426,11 @@ http
         );
         return send(200);
       }
+      if (
+        ["/playtime", "/event"].includes(path) &&
+        config().analytics === false
+      )
+        return send(200);
       if (path === "/playtime") {
         const { seconds, device } = data;
         if (
@@ -322,9 +438,7 @@ http
           !["Computer", "Tablet", "Telefoon"].includes(device)
         )
           return send(422);
-        db.prepare(
-          "DELETE FROM playtime WHERE day < date('now','localtime','-29 days')",
-        ).run();
+
         db.prepare(
           `INSERT INTO playtime(plot,day,device,seconds,seen,visits) VALUES(?,date('now','localtime'),?,?,?,1)
           ON CONFLICT(plot,day,device) DO UPDATE SET visits=visits+(visits=0 OR excluded.seen-seen>=1800000), seconds=seconds+excluded.seconds, seen=excluded.seen`,
@@ -384,4 +498,14 @@ http
       send(400);
     }
   })
-  .listen(Number(process.env.PORT || 5067), process.env.HOST || "10.0.1.148");
+  .listen(port, bind, () =>
+    console.log(
+      "Thinkle listening at " +
+        protocol +
+        "://" +
+        bind +
+        ":" +
+        server.address().port,
+    ),
+  );
+export { server };

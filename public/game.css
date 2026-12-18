@@ -577,12 +577,38 @@ footer {
   flex-wrap: wrap;
   gap: 6px;
 }
-#mapLegend{display:flex;flex-wrap:wrap;gap:12px;padding:4px 2px;color:#496758;font-size:13px;font-weight:800}
-#mapLegend span{display:flex;align-items:center;gap:5px}
-#mapLegend i{width:13px;height:13px;border:1.5px solid;border-radius:3px}
-#mapLegend .houseKey{background:#d97355;border-color:#8e4439}
-#mapLegend .poolKey{background:#45bfe0;border-color:#176c93}
-#mapLegend .gardenKey{background:#91bd58;border-color:#416c3a}
+#mapLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 4px 2px;
+  color: #496758;
+  font-size: 13px;
+  font-weight: 800;
+}
+#mapLegend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#mapLegend i {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid;
+  border-radius: 3px;
+}
+#mapLegend .houseKey {
+  background: #d97355;
+  border-color: #8e4439;
+}
+#mapLegend .poolKey {
+  background: #45bfe0;
+  border-color: #176c93;
+}
+#mapLegend .gardenKey {
+  background: #91bd58;
+  border-color: #416c3a;
+}
 #landmarks button {
   flex: auto;
   font-size: 14px;
@@ -920,4 +946,27 @@ body:has(#tools:not([hidden])) #floorNav {
   #panel {
     max-height: calc(100dvh - 98px);
   }
+}
+dialog.profiles {
+  background: #fffdf5;
+  color: #164435;
+  border: 0;
+  border-radius: 22px;
+  padding: 24px;
+  width: min(360px, 92vw);
+  text-align: center;
+}
+.profiles::backdrop {
+  background: #153e37bb;
+}
+.profiles :is(button, input, a),
+#switchPlayer {
+  display: block;
+  width: 100%;
+  margin: 10px auto;
+  padding: 10px;
+  border-radius: 12px;
+  font: inherit;
+  color: #164435;
+  background: #e2f4e3;
 }

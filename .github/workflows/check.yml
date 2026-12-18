@@ -1,0 +1,66 @@
+name: Check and package
+on:
+  push:
+    branches: [main, release/family]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm audit --prefix ai --audit-level=high
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke
+      - run: docker compose build
+  installers:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --omit=dev
+      - run: npm test
+      - if: runner.os == 'macOS'
+        run: |
+          bash desktop/mac.sh
+          hdiutil verify dist/*.dmg
+          node desktop/verify.mjs dist/image/Thinkle.app/Contents/Resources/game
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          node desktop/prepare.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /out:dist\Thinkle.exe desktop\Windows.cs
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" desktop\windows.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          $installer = Start-Process -FilePath .\dist\Thinkle-Windows-x64.exe -ArgumentList "/S" -Wait -PassThru
+          if ($installer.ExitCode) { exit 1 }
+          node desktop/verify.mjs "$env:LOCALAPPDATA\Programs\Thinkle\game"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Thinkle-${{ runner.os }}
+          path: |
+            dist/*.dmg
+            dist/Thinkle-Windows-x64.exe
+          if-no-files-found: error

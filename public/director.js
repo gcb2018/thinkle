@@ -21,7 +21,7 @@ export async function director(headers) {
     if (!active) return;
     const event = { ...active, ...details, type, time: Date.now(), session };
     events.push(event);
-    send("/event", event);
+    if (settings.analytics !== false) send("/event", event);
   }
   function skip() {
     if (active && !active.done) {

@@ -85,9 +85,10 @@ let embed,
   vectors,
   busy = false;
 export async function init() {
+  if (process.env.THINKLE_NO_MODEL === "1") throw Error("Disabled");
   const root = homedir() + "/.thinkle-models/";
   await access(root + "pip/onnx/model_quantized.onnx");
-  const { env, pipeline } = await import("@huggingface/transformers");
+  const { env, pipeline } = await import("./ai/runtime.mjs");
   env.allowRemoteModels = false;
   env.localModelPath = root;
   const feature = await pipeline("feature-extraction", "pip", {

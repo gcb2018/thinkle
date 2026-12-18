@@ -1,0 +1,10 @@
+*
+!package*.json
+!server.mjs
+!family.mjs
+!parent-access.mjs
+!backup.mjs
+!model.mjs
+!LICENSE
+!public/
+!public/**

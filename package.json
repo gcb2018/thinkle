@@ -1,12 +1,15 @@
 {
   "name": "thinkle",
-  "version": "1.0.0",
-  "description": "",
+  "version": "1.0.0-beta.1",
+  "description": "Build an island and explore maths together in English or Dutch.",
   "scripts": {
     "test": "node --check dev/check.mjs && node --check dev/client.js && node --test test.mjs dev/notes.test.mjs",
     "start": "node server.mjs",
     "journeys": "node browser.mjs && node journeys.mjs && node builds.mjs",
-    "model": "node install-model.mjs"
+    "model": "npm ci --prefix ai && node install-model.mjs",
+    "backup": "node backup.mjs backup",
+    "restore": "node backup.mjs restore",
+    "smoke": "node smoke.mjs"
   },
   "repository": {
     "type": "git",
@@ -20,7 +23,6 @@
   },
   "homepage": "https://github.com/gcb2018/thinkle#readme",
   "dependencies": {
-    "@huggingface/transformers": "^3.8.1",
     "three": "^0.187.0"
   },
   "private": true,
@@ -28,5 +30,9 @@
     "html2canvas": "^1.4.1",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
   }
 }

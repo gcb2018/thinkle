@@ -5,10 +5,13 @@ const b = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const p = await b.newPage({
+    deviceScaleFactor: process.env.CI ? 0.35 : 1,
+    viewport: { width: 1280, height: 800 },
+  });
   p.on("pageerror", console.error);
-  p.setDefaultTimeout(5000);
-  await p.goto(process.env.URL || "http://10.0.1.148:5067");
+  p.setDefaultTimeout(process.env.CI ? 30000 : 5000);
+  await p.goto(process.env.URL || "http://127.0.0.1:5067");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const chat = async (msg) => {
     await p.fill("#idea", msg);
@@ -49,11 +52,6 @@ try {
   await p.fill("#qty", "2");
   await click("Erbij leggen");
   await p.waitForSelector("text=✓ Opgeslagen");
-  if (process.env.RESTART) {
-    const { execFileSync } = await import("node:child_process");
-    execFileSync("pm2", ["restart", "thinkle"]);
-    await p.waitForTimeout(1500);
-  }
   await p.reload();
   await click("Mijn eiland");
   await p.getByText("Zwembad · 8").click();

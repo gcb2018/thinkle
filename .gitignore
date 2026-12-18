@@ -3,3 +3,17 @@ node_modules/
 .devnotes/
 factory/issues/
 .claude/worktrees/
+.env*
+!.env.example
+*.sqlite*
+*.parent
+*.pem
+*.key
+*.db
+data/
+dist/
+*.dmg
+*.exe
+.DS_Store
+playwright-report/
+test-results/

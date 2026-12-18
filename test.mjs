@@ -123,8 +123,9 @@ test("routes visit every landmark without crossing a cliff", () => {
 
 import { parentNetwork } from "./parent-access.mjs";
 test("parent access accepts home Wi-Fi peers but excludes other subnets", () => {
-  const local = "10.0.1.148";
-  assert(parentNetwork("10.0.1.56", local));
+  const local = "10.0.1.10";
+  assert(!parentNetwork("10.0.1.56", local, ""));
+  assert(parentNetwork("10.0.1.56", local, "10.0.1.0/24"));
   assert(parentNetwork(local, local));
   assert(!parentNetwork("10.0.11.56", local));
   assert(!parentNetwork("192.168.10.1", local));
@@ -603,4 +604,29 @@ test("separates changed answers, recoveries, exits and declined invites across s
     started: 5,
   }))
     assert.equal(s[key], value, key);
+});
+
+import { DatabaseSync } from "node:sqlite";
+import { family } from "./family.mjs";
+test("pairing is single-use, new PIN revokes sessions and removal prevents reuse", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(
+    "CREATE TABLE nicknames(plot TEXT PRIMARY KEY,name TEXT); CREATE TABLE learning(plot TEXT); CREATE TABLE playtime(plot TEXT); CREATE TABLE saves(id TEXT); CREATE TABLE versions(id TEXT);",
+  );
+  const f = family(db),
+    { id: plot } = f.manage({ action: "create", name: "Sample" });
+  const { code } = f.manage({ action: "pair", plot });
+  assert.equal(f.join("local", { code }).id, plot);
+  assert.equal(f.join("local", { code }), null);
+  f.manage({ action: "pin", plot, pin: "2345" });
+  assert(!f.allowed(plot));
+  assert.equal(f.join("local", { id: plot, pin: "4567" }), null);
+  const { key } = f.join("local", { id: plot, pin: "2345" });
+  assert(f.allowed(plot, key));
+  f.manage({ action: "pin", plot, pin: "8888" });
+  assert(!f.allowed(plot, key));
+  f.manage({ action: "erase", plot });
+  assert(!f.allowed(plot));
+  assert.equal(db.prepare("SELECT count(*) AS n FROM nicknames").get().n, 0);
+  db.close();
 });
