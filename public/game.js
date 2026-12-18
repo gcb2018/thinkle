@@ -1,3 +1,5 @@
+import { challenging } from "./learning.js";
+import { english, tr, format, command, setupLanguage } from "./language.js";
 import { extras } from "./catalog.js";
 import { landscape, wildlife, ambience } from "./island.js";
 import { explore } from "./explore.js";
@@ -197,6 +199,7 @@ const controls = explore({
   cam,
   renderer,
   island,
+  items: () => state.items,
   say,
   canClimb: () => !draft && !studio && !investigation,
   onFloorChange() {
@@ -269,6 +272,7 @@ const controls = explore({
         friend ||
         investigation ||
         document.hidden ||
+        $("settings").open ||
         document.activeElement?.tagName === "INPUT" ||
         !$("tools").hidden ||
         $("panel").querySelector("details[open]"),
@@ -277,7 +281,10 @@ const controls = explore({
   },
 });
 const toggleTools = (show) => {
-  if (show) buildMenu();
+  if (show) {
+    if (journalOpen) toggleJournal(false);
+    buildMenu();
+  }
   $("tools").hidden = !show;
   $("kit").setAttribute("aria-expanded", String(show));
 };
@@ -289,7 +296,10 @@ document.addEventListener("pointerdown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (!e.target.closest("#invite")) prompts.busy();
-  if (e.key === "Escape") toggleTools(false);
+  if (e.key === "Escape") {
+    toggleTools(false);
+    if (journalOpen && !$("settings").open) toggleJournal(false);
+  }
 });
 const colors = {
   turquoise: "#39ced3",
@@ -308,6 +318,36 @@ let selected = null,
   marks = new Set(),
   guide = false,
   investigation = null;
+setupLanguage(() => draft || studio || investigation);
+let journalOpen = false;
+function toggleJournal(show) {
+  journalOpen = show;
+  if (show) {
+    controls.stop();
+    reset();
+    selected = focusOn = null;
+    controls.setZoom(1);
+  }
+  render();
+}
+$("journal").onclick = () => toggleJournal(!journalOpen);
+const settings = $("settings");
+$("settingsOpen").onclick = () => {
+  toggleTools(false);
+  settings.showModal();
+};
+$("settingsClose").onclick = () => settings.close();
+settings.addEventListener("click", (event) => {
+  if (event.target !== settings) return;
+  const r = settings.getBoundingClientRect();
+  if (
+    event.clientX < r.left ||
+    event.clientX > r.right ||
+    event.clientY < r.top ||
+    event.clientY > r.bottom
+  )
+    settings.close();
+});
 const current = () => draft || state.items.find((i) => i.id === selected);
 const decals = new Map(),
   plane = new T.PlaneGeometry(0.84, 0.84);
@@ -683,7 +723,9 @@ function beginResize(o) {
   focusOn = draft;
   controls.setZoom(1);
   say(
-    "Pas de breedte en lengte aan. Kies Bewaren om het formaat te veranderen.",
+    tr(
+      "Pas de breedte en lengte aan. Kies Bewaren om het formaat te veranderen.",
+    ),
   );
 }
 function cancelDraft() {
@@ -691,7 +733,7 @@ function cancelDraft() {
   if (focusOn === draft) focusOn = original || null;
   reset();
   selected = original?.id ?? null;
-  say("Er is niets veranderd.");
+  say(tr("Er is niets veranderd."));
   render();
 }
 function commit(o, message, remove = false) {
@@ -720,7 +762,7 @@ function commit(o, message, remove = false) {
 }
 $("undo").onclick = () => {
   if (draft) return cancelDraft();
-  if (!history.length) return say("Er is nog niets om terug te draaien.");
+  if (!history.length) return say(tr("Er is nog niets om terug te draaien."));
   controls.stop();
   state.items = history.pop();
   if (focusOn) focusOn = state.items.find((i) => i.id === focusOn.id) ?? null;
@@ -728,7 +770,7 @@ $("undo").onclick = () => {
   if (!current()) selected = null;
   save();
   render();
-  say("Zo was het eerst.");
+  say(tr("Zo was het eerst."));
 };
 function start(kind, w, d, color, pattern) {
   controls.stop();
@@ -737,7 +779,7 @@ function start(kind, w, d, color, pattern) {
     controls.setZoom(1);
   }
   if (state.items.length >= 160)
-    return say("Je eiland is vol. Maak eerst wat ruimte.");
+    return say(tr("Je eiland is vol. Maak eerst wat ruimte."));
 
   reset();
   const small = kinds.indexOf(kind) > 2;
@@ -808,21 +850,103 @@ function start(kind, w, d, color, pattern) {
   move = true;
   say(
     draft.floor
-      ? "Sleep of tik op deze verdieping. Kies daarna Plaatsen."
-      : "Klik op vlak gras of sneeuw om te bouwen. Kies daarna Plaatsen.",
+      ? tr("Sleep of tik op deze verdieping. Kies daarna Plaatsen.")
+      : tr("Klik op vlak gras of sneeuw om te bouwen. Kies daarna Plaatsen."),
   );
   render();
 }
 function btn(parent, label, fn, cls = "") {
   const el = document.createElement("button");
   el.className = cls;
-  el.textContent = label;
+  el.textContent = tr(label);
   el.onclick = fn;
   parent.append(el);
   return el;
 }
+// Tile order in previews.webp is independent of the menu and save schema.
+const previewOrder = [
+  "Zwembad",
+  "Huis",
+  "Tuin",
+  "Boom",
+  "Bank",
+  "Pad",
+  "Pizza",
+  "Lamp",
+  "Bed",
+  "Tafel",
+  "Stoel",
+  "Fauteuil",
+  "Boekenkast",
+  "Bureau",
+  "Televisie",
+  "Koelkast",
+  "Fornuis",
+  "Badkuip",
+  "Kamerplant",
+  "Bloemenvaas",
+  "Aquarium",
+  "Spiegel",
+  "Klok",
+  "Teddybeer",
+  "Gitaar",
+  "Speelgoedkist",
+  "Parasol",
+  "Parkbank",
+  "Bloemenhek",
+  "Fontein",
+  "Tent",
+  "Kampvuur",
+  "Vogelhuisje",
+  "Zonnebloem",
+  "Cactus",
+  "Voetbaldoel",
+  "Kaptafel",
+  "Kattenmand",
+  "Magnetron",
+  "Vaatwasser",
+  "Broodrooster",
+  "Blender",
+  "Koffiezetapparaat",
+  "Wasmachine",
+  "Droger",
+  "Wasmand",
+  "Strijkplank",
+  "Zandbak",
+  "Koekjes",
+  "Cupcakes",
+  "Donuts",
+  "Appels",
+  "Aardbeien",
+  "Peren",
+  "Watermeloen",
+  "Hamburgers",
+  "Broodjes",
+  "Sushi",
+  "Pannenkoeken",
+  "IJsjes",
+  "Macarons",
+  "Kleding",
+];
+function thumbnail(kind) {
+  const tile = previewOrder.indexOf(kind);
+  const el = document.createElement("span");
+  el.className = "thumbnail";
+  el.setAttribute("aria-hidden", "true");
+  if (tile >= 0)
+    el.style.backgroundPosition =
+      ((tile % 8) * 100) / 7 + "% " + (Math.floor(tile / 8) * 100) / 7 + "%";
+  else el.textContent = extras[kind]?.icon || food[kind]?.icon || "";
+  return el;
+}
+const covers = {
+  Buiten: "Boom",
+  Binnen: "Bank",
+  Accessoires: "Gitaar",
+  Eten: "Pizza",
+};
 const categories = {
-  "🏡 Buiten": {
+  Buiten: {
     Bouwen: ["Huis", "Zwembad", "Tuin", "Bloemenhek", "Boom", "Pad"],
     Tuinspullen: [
       "Parasol",
@@ -834,7 +958,7 @@ const categories = {
     ],
     Spelen: ["Tent", "Kampvuur", "Voetbaldoel", "Zandbak"],
   },
-  "🛋 Binnen": {
+  Binnen: {
     Wonen: ["Bank", "Bed", "Tafel", "Stoel", "Fauteuil", "Bureau"],
     Inrichting: [
       "Boekenkast",
@@ -854,7 +978,7 @@ const categories = {
     ],
     Wasruimte: ["Wasmachine", "Droger", "Wasmand", "Strijkplank"],
   },
-  "✨ Accessoires": {
+  Accessoires: {
     Spullen: [
       "Lamp",
       "Kleding",
@@ -865,7 +989,7 @@ const categories = {
     ],
     Hobby: ["Klok", "Teddybeer", "Gitaar", "Speelgoedkist"],
   },
-  "🍽 Eten": {
+  Eten: {
     Lekkers: ["Pizza", "Koekjes", "Cupcakes", "Donuts", "IJsjes", "Macarons"],
     Fruit: ["Appels", "Peren", "Aardbeien", "Watermeloen"],
     Eten: ["Hamburgers", "Broodjes", "Sushi", "Pannenkoeken"],
@@ -874,11 +998,17 @@ const categories = {
 function buildMenu(category, tab) {
   const menu = $("tools");
   menu.replaceChildren();
+  menu.classList.toggle("categories", !category);
+  function illustrated(label, kind, action) {
+    const button = btn(menu, label, action);
+    button.prepend(thumbnail(kind));
+  }
   if (!category) {
     for (const name of Object.keys(categories))
-      btn(menu, name, () => buildMenu(name));
+      illustrated(name, covers[name], () => buildMenu(name));
   } else {
-    btn(menu, "‹ Alle groepen", () => buildMenu()).style.gridColumn = "1 / -1";
+    btn(menu, tr("‹ Alle groepen"), () => buildMenu()).style.gridColumn =
+      "1 / -1";
     const groups = categories[category];
     tab ??= Object.keys(groups)[0];
     const tabs = document.createElement("div");
@@ -889,22 +1019,7 @@ function buildMenu(category, tab) {
       option.setAttribute("aria-pressed", String(group === tab));
     }
     for (const k of groups[tab]) {
-      const icon =
-        extras[k]?.icon ||
-        food[k]?.icon ||
-        {
-          Huis: "⌂",
-          Zwembad: "≈",
-          Tuin: "❀",
-          Boom: "♣",
-          Pad: "▦",
-          Bank: "▰",
-          Bed: "▤",
-          Tafel: "▥",
-          Lamp: "☀",
-          Kleding: "✿",
-        }[k];
-      btn(menu, icon + " " + k, () => {
+      illustrated(k, k, () => {
         toggleTools(false);
         if (k !== "Kleding") return start(k);
         reset();
@@ -919,14 +1034,14 @@ function buildMenu(category, tab) {
 function paint(c) {
   let o = current();
   if (!o || o.kind === "Boom")
-    return say("Kies eerst iets dat je kunt kleuren.");
+    return say(tr("Kies eerst iets dat je kunt kleuren."));
   if (draft) {
     draft.color = c;
     render();
   } else
     commit(
       { ...o, color: c },
-      "Nieuwe kleur! Met Terug draai je de keuze terug.",
+      tr("Nieuwe kleur! Met Terug draai je de keuze terug."),
     );
 }
 function fill(n, order = false) {
@@ -936,26 +1051,26 @@ function fill(n, order = false) {
     total = area(o);
   const text =
     n > total
-      ? "Alles is bedekt. Je houdt " + (n - total) + " tegels over."
+      ? tr("Alles is bedekt. Je houdt ") + (n - total) + tr(" tegels over.")
       : n === total
         ? before && before < n
-          ? before + " + " + (n - before) + " = " + n + " tegels"
-          : "Precies genoeg! " + n + " tegels."
-        : "Kijk eens naar je vloer.";
+          ? before + " + " + (n - before) + " = " + n + tr(" tegels")
+          : tr("Precies genoeg! ") + n + tr(" tegels.")
+        : tr("Kijk eens naar je vloer.");
   commit({ ...o, n: Math.min(n, total) }, text);
   if (n === total || order)
     flash(
       n === total,
       n === total
-        ? "Precies genoeg!"
+        ? tr("Precies genoeg!")
         : n < total
-          ? "Er zijn nog lege vakjes"
-          : "Tegels over",
+          ? tr("Er zijn nog lege vakjes")
+          : tr("Tegels over"),
       (m) => m.userData.index != null && (n >= total || m.userData.index >= n),
     );
   if (n > total) {
     const extra = document.createElement("p");
-    extra.textContent = "Over: " + (n - total) + " tegels";
+    extra.textContent = tr("Over: ") + (n - total) + tr(" tegels");
     const grid = document.createElement("div");
     grid.style = "display:grid;grid-template-columns:repeat(10,14px);gap:3px";
     for (let i = 0; i < Math.min(n - total, 50); i++) {
@@ -969,7 +1084,7 @@ function fill(n, order = false) {
   }
   if (n === total)
     setTimeout(() => {
-      if ($("say").textContent === text) say("Wat wil je nu maken?");
+      if ($("say").textContent === text) say(tr("Wat wil je nu maken?"));
     }, 4800);
 }
 function help() {
@@ -978,11 +1093,17 @@ function help() {
   const o = current();
   if (investigation) {
     const border = investigation.border;
-    if (!investigation.hint++) {
+    if (investigation.stock && investigation.hint === 0) {
+      investigation.hint++;
+      return say(
+        tr("Bereken eerst het totaal. Trek daarna af wat je al hebt."),
+      );
+    }
+    if (investigation.hint++ === (investigation.stock ? 1 : 0)) {
       return say(
         border
-          ? "Volg de rand. Klik op elk stukje van één meter."
-          : "Klik op de vakjes in één rij. Hoeveel rijen zie je?",
+          ? tr("Volg de rand. Klik op elk stukje van één meter.")
+          : tr("Klik op de vakjes in één rij. Hoeveel rijen zie je?"),
       );
     }
     investigation.preview = null;
@@ -991,27 +1112,31 @@ function help() {
     draw();
     return say(
       border
-        ? "Eén kant is geel. Welke kanten ontbreken nog?"
-        : "Eén rij is geel. Tel de andere rijen zelf verder.",
+        ? tr("Eén kant is geel. Welke kanten ontbreken nog?")
+        : tr("Eén rij is geel. Tel de andere rijen zelf verder."),
     );
   }
   if (!o || draft || o.small)
-    return say("Kies een huis, tuin of zwembad om te meten.");
+    return say(tr("Kies een huis, tuin of zwembad om te meten."));
   if (!gaps(o))
     return say(
-      "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Vraag me naar de oppervlakte of omtrek.",
+      tr(
+        "Wil je weten hoeveel ruimte er binnenin is of hoe lang de rand is? Vraag me naar de oppervlakte of omtrek.",
+      ),
     );
   if (!o.n) {
     cutaway = selected;
     if (guide) return fill(localSize(o).w);
     guide = true;
     say(
-      "De gouden vakjes vormen één rij. Klik op een gouden vakje om samen die rij te leggen.",
+      tr(
+        "De gouden vakjes vormen één rij. Klik op een gouden vakje om samen die rij te leggen.",
+      ),
     );
   } else {
     cutaway = selected;
     counting = true;
-    say("Klik elk leeg vakje één keer aan. Ik tel met je mee.");
+    say(tr("Klik elk leeg vakje één keer aan. Ik tel met je mee."));
   }
   render();
 }
@@ -1020,18 +1145,31 @@ function render() {
   draw();
   const p = $("panel"),
     o = current();
+  const idle = !o && !friend && !closet;
+  if (!idle) journalOpen = false;
+  p.hidden = idle && !journalOpen;
+  p.classList.toggle("island", idle);
+  $("journal").setAttribute("aria-expanded", String(journalOpen));
+  $("journal").disabled = !!(draft || studio || investigation);
   p.replaceChildren();
   p.scrollTop = 0;
+  if (journalOpen) {
+    const close = btn(p, "×", () => toggleJournal(false), "close");
+    close.setAttribute("aria-label", tr("Sluiten"));
+  }
   const add = (tag, text, parent = p) => {
     const a = document.createElement(tag);
-    a.textContent = text;
+    a.textContent = tr(text);
     parent.append(a);
     return a;
   };
   const row = () => add("article", "");
   if (friend) {
     const rabbit = friend.rabbit;
-    add("h2", rabbit ? "🐰 Roos het konijn" : "🐦 Rikki het roodborstje");
+    add(
+      "h2",
+      rabbit ? tr("🐰 Roos het konijn") : tr("🐦 Rikki het roodborstje"),
+    );
     const line = add("p", "");
     const choices = row();
     const speak = (text) => {
@@ -1039,66 +1177,94 @@ function render() {
       say(text);
       choices.replaceChildren();
     };
+    let wins = 0;
     function question() {
       const a = 2 + Math.floor(Math.random() * 6),
         b = 2 + Math.floor(Math.random() * 4);
-      const total = rabbit ? a + b : a * b;
+      const hard = challenging(learning.settings.difficulty, wins);
+      const n = a + 3,
+        size = b + 2,
+        away = b + 1;
+      const total = hard ? n * size - away : rabbit ? a + b : a * b;
       speak(
-        rabbit
-          ? "Ik vond " +
+        hard
+          ? format(
+              rabbit
+                ? "Ik heb {n} mandjes met elk {size} wortels. Ik geef er {away} weg. Hoeveel heb ik nog?"
+                : "Ik haal {n} keer {size} takjes. Er vallen {away} takjes uit mijn nest. Hoeveel blijven er over?",
+              { n, size, away },
+            )
+          : rabbit
+            ? tr("Ik vond ") +
               a +
-              " wortels bij de boom en nog " +
+              tr(" wortels bij de boom en nog ") +
               b +
-              " bij het pad. Hoeveel heb ik er samen?"
-          : "Ik verzamel " +
+              tr(" bij het pad. Hoeveel heb ik er samen?")
+            : tr("Ik verzamel ") +
               a +
-              " takjes per vlucht. Hoeveel takjes heb ik na " +
+              tr(" takjes per vlucht. Hoeveel takjes heb ik na ") +
               b +
-              " vluchten?",
+              tr(" vluchten?"),
+      );
+      learning.start(
+        { kind: rabbit ? "Roos" : "Rikki", id: friend.id },
+        hard ? "Dierensommen in stappen" : rabbit ? "Optellen" : "Tafels",
+        hard,
       );
       const first = total - Math.floor(Math.random() * 3);
       for (let n = first; n < first + 3; n++)
         btn(choices, String(n), () => {
+          learning.result(n === total, n, total);
           if (n !== total) {
+            learning.hint();
             say(
-              rabbit
-                ? "Begin bij " + a + " en tel er " + b + " bij."
-                : "Tel " + b + " groepjes van " + a + ".",
+              hard
+                ? format("Vermenigvuldig eerst en trek er dan {away} af.", {
+                    away,
+                  })
+                : rabbit
+                  ? tr("Begin bij ") + a + tr(" en tel er ") + b + tr(" bij.")
+                  : tr("Tel ") + b + tr(" groepjes van ") + a + ".",
             );
-            flash(false, "Probeer het nog eens!");
+            flash(false, tr("Probeer het nog eens!"));
             return;
           }
-          flash(true, "Goed zo!");
+          wins++;
+          flash(true, tr("Goed zo!"));
           speak(
-            (rabbit ? "Wat een oogst! " : "Mijn nest groeit! ") +
-              a +
-              (rabbit ? " + " : " × ") +
-              b +
+            (rabbit ? tr("Wat een oogst! ") : tr("Mijn nest groeit! ")) +
+              (hard
+                ? n + " × " + size + " − " + away
+                : a + (rabbit ? " + " : " × ") + b) +
               " = " +
               total +
-              ". Dank je wel!",
+              tr(". Dank je wel!"),
           );
-          btn(choices, "Nog eentje", question);
+          btn(choices, tr("Nog eentje"), question);
         });
     }
     speak(
       rabbit
-        ? "Hoi! Ik ben Roos. Ik zoek wortels voor mijn familie. Tel je mee?"
-        : "Tjilp! Ik ben Rikki. Ik bouw een nestje. Help je me rekenen?",
+        ? tr("Hoi! Ik ben Roos. Ik zoek wortels voor mijn familie. Tel je mee?")
+        : tr("Tjilp! Ik ben Rikki. Ik bouw een nestje. Help je me rekenen?"),
     );
-    btn(choices, "Ja, leuk!", question);
-    btn(choices, "Vertel eens", () => {
+    btn(choices, tr("Ja, leuk!"), question);
+    btn(choices, tr("Vertel eens"), () => {
       speak(
         rabbit
-          ? "Mijn oren draaien alle kanten op. Zo hoor ik zelfs een blaadje vallen! Zullen we mijn wortels tellen?"
-          : "Ik zing al voordat de zon opkomt. Wil je weten hoeveel takjes ik naar mijn nest breng?",
+          ? tr(
+              "Mijn oren draaien alle kanten op. Zo hoor ik zelfs een blaadje vallen! Zullen we mijn wortels tellen?",
+            )
+          : tr(
+              "Ik zing al voordat de zon opkomt. Wil je weten hoeveel takjes ik naar mijn nest breng?",
+            ),
       );
-      btn(choices, "Ja, leuk!", question);
+      btn(choices, tr("Ja, leuk!"), question);
     });
-    btn(p, "Tot ziens", () => {
+    btn(p, tr("Tot ziens"), () => {
       reset();
       render();
-      say("Tot de volgende keer!");
+      say(tr("Tot de volgende keer!"));
     });
     return;
   }
@@ -1127,52 +1293,61 @@ function render() {
       reset();
       render();
     });
-    say("Probeer een nieuw kapsel of een andere kleur!");
+    say(tr("Probeer een nieuw kapsel of een andere kleur!"));
     return;
   }
-  add("h2", o ? o.kind : "Mijn eiland");
+  const heading = add("h2", o ? o.kind : tr("Mijn eiland"));
+  if (o) heading.prepend(thumbnail(o.kind));
   if (!o) {
-    add("p", "Loop met de pijltjestoetsen of klik op je bestemming.");
-    add("small", "Sleep om rond te kijken. Scroll om in te zoomen.");
+    add("p", tr("Loop met de pijltjestoetsen of klik op je bestemming."));
+    add("small", tr("Sleep om rond te kijken. Scroll om in te zoomen."));
     add(
       "p",
-      "Zwem in het meer of de zee. Klik op een konijn of roodborstje om te praten.",
+      tr(
+        "Zwem in het meer of de zee. Klik op een konijn of roodborstje om te praten.",
+      ),
     );
-    add("small", "Eiland " + headers["X-Plot"].slice(0, 6));
+    add("small", tr("Eiland ") + headers["X-Plot"].slice(0, 6));
     const ideas = add("details", "");
-    add("summary", "Ideeën van Pip", ideas);
+    add("summary", tr("Ideeën van Pip"), ideas);
     for (const key of ["feest", "salon", "strand", "tuinfeest"])
       btn(ideas, projectFor(key).title, () => startProject(key));
     if (state.items.length) add("hr", "");
     for (const b of state.items.filter(onCurrentFloor).reverse())
       btn(
         row(),
-        b.kind + " · " + b.w + " × " + b.d + (gaps(b) ? " · bezig" : ""),
+        tr(b.kind) +
+          " · " +
+          b.w +
+          " × " +
+          b.d +
+          (gaps(b) ? tr(" · bezig") : ""),
         () => {
           controls.stop();
           focusOn = b;
           selected = b.id;
           render();
         },
-      );
+      ).prepend(thumbnail(b.kind));
     return;
   }
   const resizing = draft && !move;
   if (draft && !o.small) {
-    if (resizing) add("strong", "Formaat aanpassen");
+    if (resizing) add("strong", tr("Formaat aanpassen"));
     for (const [k, name, max] of [
       ["w", "Breedte", o.rot % 2 ? 14 : 16],
       ["d", "Lengte", o.rot % 2 ? 16 : 14],
     ]) {
       const r = row();
-      add("span", name + " " + o[k] + " m", r);
+      add("span", tr(name) + " " + o[k] + " m", r);
       for (const i of [-1, 1]) {
         const button = btn(r, i < 0 ? "−" : "+", () => {
           resizeDraft(o.w + (k === "w" ? i : 0), o.d + (k === "d" ? i : 0));
           render();
         });
         button.disabled = i < 0 ? o[k] <= 1 : o[k] >= max;
-        button.title = name + (i < 0 ? " verkleinen" : " vergroten");
+        button.title =
+          tr(name) + (i < 0 ? tr(" verkleinen") : tr(" vergroten"));
       }
     }
   }
@@ -1181,16 +1356,17 @@ function render() {
     for (const [name, c] of Object.entries(colors)) {
       const b = btn(r, "", () => paint(c), "dot");
       b.style.background = c;
-      b.title = name;
-      b.setAttribute("aria-label", name);
+      b.setAttribute("aria-pressed", String(o.color === c));
+      b.title = tr(name);
+      b.setAttribute("aria-label", tr(name));
     }
   }
   if (draft && project)
     add(
       "p",
-      project.title +
+      tr(project.title) +
         " · " +
-        [o.kind, ...project.items.map((i) => i[0])].join(", "),
+        [o.kind, ...project.items.map((i) => i[0])].map(tr).join(", "),
     );
   if (draft && !project)
     btn(row(), "Draai", () => {
@@ -1198,14 +1374,14 @@ function render() {
       render();
     });
   if (draft && o.kind === "Huis") {
-    btn(row(), o.roof ? "Zonder dak" : "Met dak", () => {
+    btn(row(), o.roof ? tr("Zonder dak") : tr("Met dak"), () => {
       o.roof = !o.roof;
       cutaway = null;
       render();
     });
 
     const r = row();
-    add("span", (o.floors || 1) + " laag / lagen", r);
+    add("span", (o.floors || 1) + tr(" laag / lagen"), r);
     btn(r, "Minder", () => {
       o.floors = Math.max(1, (o.floors || 1) - 1);
       render();
@@ -1226,7 +1402,9 @@ function render() {
       )
         add(
           "small",
-          "Tegels of versieringen die niet meer passen, verdwijnen bij het bewaren.",
+          tr(
+            "Tegels of versieringen die niet meer passen, verdwijnen bij het bewaren.",
+          ),
         );
     }
     const parts = [o, ...additions(o, project)];
@@ -1238,7 +1416,7 @@ function render() {
       state.items.filter((b) => b.id !== o.id).length + parts.length >
       160
     )
-      add("p", "Je eiland is vol. Maak eerst wat ruimte.");
+      add("p", tr("Je eiland is vol. Maak eerst wat ruimte."));
     else
       btn(
         row(),
@@ -1247,10 +1425,10 @@ function render() {
           commit(
             o,
             resizing
-              ? "Het nieuwe formaat is bewaard."
+              ? tr("Het nieuwe formaat is bewaard.")
               : o.small || o.kind === "Tuin"
-                ? "Mooi plekje!"
-                : "Probeer een tegelbestelling of leg zelf tegels.",
+                ? tr("Mooi plekje!")
+                : tr("Probeer een tegelbestelling of leg zelf tegels."),
             "",
           ),
         "go",
@@ -1260,6 +1438,7 @@ function render() {
   }
   if (!investigation) {
     const actions = row();
+    actions.className = "actions";
     btn(actions, "Verplaats", () => {
       reset();
       controls.stop();
@@ -1267,38 +1446,43 @@ function render() {
       controls.setZoom(1);
       draft = { ...o };
       move = true;
-      say("Sleep of tik. Groen is vrij, rood is bezet. Kies daarna Plaatsen.");
+      say(
+        tr("Sleep of tik. Groen is vrij, rood is bezet. Kies daarna Plaatsen."),
+      );
       render();
     });
-    btn(actions, "Draai 90°", () => {
+    btn(actions, tr("Draai 90°"), () => {
       const next = turnItem(o);
       const problem = placementProblem(next, state.items, island.trees);
-      if (problem) return say("Draaien lukt hier niet. " + problem);
+      if (problem) return say(tr("Draaien lukt hier niet. ") + problem);
       controls.stop();
-      commit(next, o.kind + " gedraaid. Richting: " + next.rot * 90 + "°.");
+      commit(
+        next,
+        tr(o.kind) + tr(" gedraaid. Richting: ") + next.rot * 90 + "°.",
+      );
     });
     if (!o.small)
-      btn(actions, "Formaat aanpassen", () => {
+      btn(actions, tr("Formaat aanpassen"), () => {
         beginResize(o);
         render();
       });
     if (o.kind === "Huis")
-      btn(actions, o.doorClosed ? "Deur openen" : "Deur sluiten", () =>
+      btn(actions, o.doorClosed ? tr("Deur openen") : tr("Deur sluiten"), () =>
         toggleDoor(o),
       );
     if (o.kind === "Huis" && o.floors > 1)
-      btn(actions, "Trap op", () => controls.climb(o));
+      btn(actions, tr("Trap op"), () => controls.climb(o));
     if (o.kind === "Tuin")
-      btn(actions, o.fence ? "Hek weghalen" : "Bloemenhek rondom", () =>
+      btn(actions, o.fence ? tr("Hek weghalen") : tr("Bloemenhek rondom"), () =>
         commit(
           { ...o, fence: !o.fence },
-          o.fence ? "Het hek is weg." : "Een hek vol bloemen!",
+          o.fence ? tr("Het hek is weg.") : tr("Een hek vol bloemen!"),
         ),
       );
     if (o.kind === "Kattenmand")
-      btn(actions, "Pip laten rusten", () => controls.useFurniture(o));
+      btn(actions, tr("Pip laten rusten"), () => controls.useFurniture(o));
     if (o.kind === "Kaptafel")
-      btn(actions, "Kapsel kiezen", () => {
+      btn(actions, tr("Kapsel kiezen"), () => {
         reset();
         closet = true;
         selected = null;
@@ -1313,7 +1497,7 @@ function render() {
       btn(poolActions, "Zwemmen", () => controls.swim(o));
       btn(poolActions, "Glijbaan", () => controls.slide(o));
     }
-    add("strong", "Rekenen met " + o.kind.toLowerCase());
+    add("strong", tr("Rekenen met ") + tr(o.kind).toLowerCase());
     const exercises = add("div", "");
     exercises.className = "exercises";
     for (const topic of available(o))
@@ -1321,12 +1505,28 @@ function render() {
   }
   function begin(border) {
     reset();
-    learning.start(o, border ? "Omtrek" : "Oppervlakte");
-    investigation = { border, preview: null, hint: 0 };
+
+    const wins = learning.successes(border ? "Omtrek" : "Oppervlakte");
+    const total = border ? edge(o) : area(o);
+    const stock =
+      challenging(learning.settings.difficulty, wins) && total > 1
+        ? Math.max(1, Math.floor((total * (2 + (wins % 4))) / 7))
+        : 0;
+    learning.start(o, border ? "Omtrek" : "Oppervlakte", stock > 0);
+    const question = stock
+      ? format(
+          border
+            ? "Je hebt al {stock} m lint. Hoeveel meter moet je nog kopen voor de hele rand?"
+            : "Je hebt al {stock} tegels van 1 m². Hoeveel tegels moet je nog kopen om de vloer te bedekken?",
+          { stock },
+        )
+      : null;
+    investigation = { border, preview: null, hint: 0, stock, question };
     say(
-      border
-        ? "Hoeveel meter lint heb je nodig voor de hele rand?"
-        : "Hoeveel vierkante meters passen binnen de rand?",
+      question ||
+        (border
+          ? tr("Hoeveel meter lint heb je nodig voor de hele rand?")
+          : tr("Hoeveel vierkante meters passen binnen de rand?")),
     );
     render();
   }
@@ -1349,18 +1549,18 @@ function render() {
         commit(
           { ...o, parts },
           food[o.kind]
-            ? "De bestelling staat klaar!"
-            : "Je ontwerp is bewaard!",
+            ? tr("De bestelling staat klaar!")
+            : tr("Je ontwerp is bewaard!"),
         ),
       leave: () => {
         reset();
-        say("Je kunt altijd weer verdergaan.");
+        say(tr("Je kunt altijd weer verdergaan."));
         render();
       },
     });
   }
   if (!investigation) {
-    const focus = btn(row(), "Van dichtbij", () => {
+    const focus = btn(row(), tr("Van dichtbij"), () => {
       focusOn = o;
       controls.setZoom(Math.min(3, 18 / Math.max(o.w, o.d)));
       render();
@@ -1373,69 +1573,78 @@ function render() {
       });
 
     if (o.kind === "Huis" && (o.roof || o.floors > 1))
-      btn(row(), cutaway === o.id ? "Toon huis" : "Kijk binnen", () => {
+      btn(row(), cutaway === o.id ? tr("Toon huis") : tr("Kijk binnen"), () => {
         cutaway = cutaway === o.id ? null : o.id;
         render();
       });
     if (!o.small || food[o.kind])
-      btn(row(), "✦ Vraag Pip om een idee", () => prompts.ask(o));
+      btn(row(), tr("✦ Vraag Pip om een idee"), () => prompts.ask(o));
   }
   if (!o.small) {
     if (!investigation) {
-      btn(row(), o.kind === "Tuin" ? "Maak een hek" : "Help Pip kiezen", () => {
-        p.replaceChildren();
-        add("h2", "Samen meten");
-        const fence = o.kind === "Tuin";
-        const prompt = fence
-          ? "Ik wil een hek om de tuin. Eén zijde is " +
-            o.w +
-            " meter lang. Wat mis ik nog?"
-          : "We willen de hele bodem bedekken. Wat moeten we meten?";
-        say(prompt);
-        add("p", prompt);
-        const wrong = () => {
-          flash(false, "Kijk nog eens", (m) => m.userData.index != null);
-          say(
-            fence
-              ? "Kijk naar de zijde om de hoek."
-              : "De rand loopt eromheen. Wat ligt er binnenin?",
+      btn(
+        row(),
+        o.kind === "Tuin" ? tr("Maak een hek") : tr("Help Pip kiezen"),
+        () => {
+          p.replaceChildren();
+          add("h2", tr("Samen meten"));
+          const fence = o.kind === "Tuin";
+          const prompt = fence
+            ? tr("Ik wil een hek om de tuin. Eén zijde is ") +
+              o.w +
+              tr(" meter lang. Wat mis ik nog?")
+            : tr("We willen de hele bodem bedekken. Wat moeten we meten?");
+          say(prompt);
+          add("p", prompt);
+          const wrong = () => {
+            flash(false, tr("Kijk nog eens"), (m) => m.userData.index != null);
+            say(
+              fence
+                ? tr("Kijk naar de zijde om de hoek.")
+                : tr("De rand loopt eromheen. Wat ligt er binnenin?"),
+            );
+          };
+          btn(row(), fence ? tr("De kleur") : tr("De omtrek"), wrong);
+          btn(
+            row(),
+            fence ? tr("De andere zijde") : tr("De oppervlakte"),
+            () => {
+              begin(fence);
+              say(
+                fence
+                  ? tr("De andere zijde is ") +
+                      o.d +
+                      tr(" meter. Hoe lang is het hele hek?")
+                  : tr("Ja! Hoeveel tegels van 1 m² passen er binnenin?"),
+              );
+            },
           );
-        };
-        btn(row(), fence ? "De kleur" : "De omtrek", wrong);
-        btn(row(), fence ? "De andere zijde" : "De oppervlakte", () => {
-          begin(fence);
-          say(
-            fence
-              ? "De andere zijde is " +
-                  o.d +
-                  " meter. Hoe lang is het hele hek?"
-              : "Ja! Hoeveel tegels van 1 m² passen er binnenin?",
-          );
-        });
-        btn(row(), "Verder spelen", () => {
-          say("Bouw gerust verder.");
-          render();
-        });
-      });
+          btn(row(), tr("Verder spelen"), () => {
+            say(tr("Bouw gerust verder."));
+            render();
+          });
+        },
+      );
     }
-    add("p", o.w + " × " + o.d + " meter");
+    add("p", o.w + " × " + o.d + tr(" meter"));
 
     if (investigation) {
       const task = investigation,
-        { border } = task,
+        { border, stock } = task,
         { w, d } = o;
       const total = border ? edge(o) : area(o),
-        unit = border ? "m" : "m²";
+        unit = border ? "m" : stock ? tr("tegels") : "m²";
+      if (stock) add("strong", task.question);
       if (
         learning.settings.verification &&
         learning.stats(border ? "Omtrek" : "Oppervlakte").steps === 0
       )
-        add("small", "Je kunt je idee controleren door te tellen.");
+        add("small", tr("Je kunt je idee controleren door te tellen."));
       add(
         "p",
         border
-          ? "Elk wit stukje is 1 m. Klik de rand rond."
-          : "Elk wit vakje is 1 m². Klik om te tellen.",
+          ? tr("Elk wit stukje is 1 m. Klik de rand rond.")
+          : tr("Elk wit vakje is 1 m². Klik om te tellen."),
       );
       const line = row(),
         input = add("input", "", line);
@@ -1443,23 +1652,24 @@ function render() {
       input.min = 1;
       input.id = "prediction";
       input.placeholder = "?";
-      input.setAttribute("aria-label", "Mijn voorspelling");
+      input.setAttribute("aria-label", tr("Mijn voorspelling"));
       add("span", unit, line);
       function check() {
-        const n = input.valueAsNumber;
-        if (!Number.isSafeInteger(n) || n < 1)
-          return say("Vul een heel getal groter dan nul in.");
+        const answer = input.valueAsNumber;
+        if (!Number.isSafeInteger(answer) || answer < 1)
+          return say(tr("Vul een heel getal groter dan nul in."));
+        const n = answer + stock;
         task.preview = n;
         marks.clear();
         draw();
-        learning.result(n === total);
+        learning.result(n === total, n, total);
         flash(
           n === total,
           n === total
-            ? "Precies goed!"
+            ? tr("Precies goed!")
             : n < total
-              ? "Nog te weinig"
-              : "Te veel",
+              ? tr("Nog te weinig")
+              : tr("Te veel"),
           (m) =>
             m.userData.measure != null &&
             (n >= total || m.userData.measure >= n),
@@ -1468,24 +1678,35 @@ function render() {
           if (border && o.kind === "Tuin" && !o.fence && !$("buildFence")) {
             const b = btn(
               row(),
-              "Hek plaatsen",
-              () => commit({ ...o, fence: true }, "Het hek staat!"),
+              tr("Hek plaatsen"),
+              () => commit({ ...o, fence: true }, tr("Het hek staat!")),
               "go",
             );
             b.id = "buildFence";
           }
+          if (stock)
+            return say(
+              tr("Precies! ") +
+                total +
+                " − " +
+                stock +
+                " = " +
+                answer +
+                " " +
+                unit,
+            );
           say(
             border
-              ? "Precies! De vier kanten samen: " +
+              ? tr("Precies! De vier kanten samen: ") +
                   [w, d, w, d].join(" + ") +
                   " = " +
                   total +
                   " m."
-              : "Precies! " +
+              : tr("Precies! ") +
                   d +
-                  " rijen van " +
+                  tr(" rijen van ") +
                   w +
-                  " vakjes. " +
+                  tr(" vakjes. ") +
                   d +
                   " × " +
                   w +
@@ -1493,24 +1714,30 @@ function render() {
                   total +
                   " m².",
           );
-        } else if (n < total)
+        } else if (stock)
+          return say(
+            n < total
+              ? tr("Bereken eerst het totaal. Trek daarna af wat je al hebt.")
+              : tr("Meer dan nodig. Trek af wat je al hebt."),
+          );
+        else if (n < total)
           say(
             border
-              ? "Het lint komt niet helemaal rond. Bekijk de roze stukjes."
-              : "De roze vakjes zijn nog leeg. Hoeveel heb je nog nodig?",
+              ? tr("Het lint komt niet helemaal rond. Bekijk de roze stukjes.")
+              : tr("De roze vakjes zijn nog leeg. Hoeveel heb je nog nodig?"),
           );
         else
           say(
             border
-              ? "Je hebt lint over. Volg de rand nog eens."
-              : "Je hebt meer tegels dan vakjes. Tel eens per rij.",
+              ? tr("Je hebt lint over. Volg de rand nog eens.")
+              : tr("Je hebt meer tegels dan vakjes. Tel eens per rij."),
           );
       }
       btn(line, "Test", check, "go");
       input.onkeydown = (e) => {
         if (e.key === "Enter") check();
       };
-      btn(row(), "Kies een aanpak", (event) => {
+      btn(row(), tr("Kies een aanpak"), (event) => {
         const choices = row();
         for (const [label, isBorder] of [
           [w + " × " + d, false],
@@ -1519,33 +1746,37 @@ function render() {
           btn(choices, label, () =>
             say(
               isBorder === border
-                ? "Probeer je aanpak. Welke uitkomst verwacht je?"
+                ? tr("Probeer je aanpak. Welke uitkomst verwacht je?")
                 : border
-                  ? "Daarmee tel je vakjes binnenin. Welke kanten vormen de rand?"
-                  : "Daarmee meet je de rand. Hoe kun je alle rijen tellen?",
+                  ? tr(
+                      "Daarmee tel je vakjes binnenin. Welke kanten vormen de rand?",
+                    )
+                  : tr(
+                      "Daarmee meet je de rand. Hoe kun je alle rijen tellen?",
+                    ),
             ),
           );
         }
         event.currentTarget.parentElement.replaceWith(choices);
       });
-      btn(row(), "Verder bouwen", () => {
+      btn(row(), tr("Verder bouwen"), () => {
         reset();
         render();
-        say("Je kunt later verder meten.");
+        say(tr("Je kunt later verder meten."));
       });
       return;
     }
     if (o.kind !== "Tuin") {
       add("hr", "");
-      add("small", o.n + " tegels gelegd · 1 m² per tegel");
+      add("small", o.n + tr(" tegels gelegd · 1 m² per tegel"));
       if (gaps(o)) {
         if (!o.n && o.kind === "Zwembad") {
           const claim = o.w === 8 && o.d === 4 ? 50 : area(o);
-          btn(row(), "Bekijk Pips idee", () => {
+          btn(row(), tr("Bekijk Pips idee"), () => {
             say(
-              "Ik dacht aan " +
+              tr("Ik dacht aan ") +
                 claim +
-                " tegels. Past dat precies? Probeer het eens.",
+                tr(" tegels. Past dat precies? Probeer het eens."),
             );
             $("qty").value = claim;
           });
@@ -1559,28 +1790,30 @@ function render() {
         num.placeholder = "0";
         btn(
           a,
-          "Erbij leggen",
+          tr("Erbij leggen"),
           () => {
             let n = Number(num.value);
             if (Number.isInteger(n) && n > 0 && n <= 999) fill(o.n + n, true);
-            else say("Kies een heel aantal van 1 tot 999.");
+            else say(tr("Kies een heel aantal van 1 tot 999."));
           },
           "go",
         );
         const hand = row();
-        btn(hand, "Eén tegel", () => fill(o.n + 1));
-        btn(hand, "Eén rij", () =>
+        btn(hand, tr("Eén tegel"), () => fill(o.n + 1));
+        btn(hand, tr("Eén rij"), () =>
           fill(Math.min(area(o), o.n + localSize(o).w)),
         );
-        btn(p, "Klaar?", () =>
-          say("De vloer is nog niet helemaal bedekt. Hoeveel tegels mis je?"),
+        btn(p, tr("Klaar?"), () =>
+          say(
+            tr("De vloer is nog niet helemaal bedekt. Hoeveel tegels mis je?"),
+          ),
         );
-      } else add("p", "✓ Helemaal bedekt");
+      } else add("p", tr("✓ Helemaal bedekt"));
     }
   }
   if (!o.small) {
     const style = add("details", "");
-    add("summary", "Patroon ontwerpen", style);
+    add("summary", tr("Patroon ontwerpen"), style);
     for (const pattern of [
       "sterren",
       "strepen",
@@ -1589,10 +1822,10 @@ function render() {
       "bloem",
       "effen",
     ])
-      btn(style, pattern === "bloem" ? "Nieuwe bloem" : pattern, () =>
+      btn(style, pattern === "bloem" ? tr("Nieuwe bloem") : pattern, () =>
         commit(
           { ...o, pattern, design: Math.floor(Math.random() * 65535) + 1 },
-          "Je patroon is aangepast.",
+          tr("Je patroon is aangepast."),
         ),
       );
   }
@@ -1602,19 +1835,19 @@ function render() {
       if (
         confirm(
           state.items.some((i) => i.houseId === o.id)
-            ? "Huis en alle spullen op de verdiepingen weghalen?"
-            : o.kind + " weghalen?",
+            ? tr("Huis en alle spullen op de verdiepingen weghalen?")
+            : tr(o.kind) + tr(" weghalen?"),
         )
       )
-        commit(o, "Weggehaald. Je kunt dit terugdraaien.", true);
+        commit(o, tr("Weggehaald. Je kunt dit terugdraaien."), true);
     });
-  btn(p, "Verder spelen", () => {
+  btn(p, tr("Verder spelen"), () => {
     reset();
     selected = null;
     focusOn = null;
     controls.setZoom(1);
     render();
-    say("Je kunt altijd verder bouwen.");
+    say(tr("Je kunt altijd verder bouwen."));
   });
 }
 function toggleDoor(o) {
@@ -1626,10 +1859,10 @@ function toggleDoor(o) {
       return Math.abs(x) < 0.4 && z > start - 0.4 && z < end + 0.4;
     })
   )
-    return say("Ga eerst even uit de deuropening.");
+    return say(tr("Ga eerst even uit de deuropening."));
   commit(
     { ...o, doorClosed: !o.doorClosed },
-    o.doorClosed ? "De deur is open." : "De deur is dicht.",
+    o.doorClosed ? tr("De deur is open.") : tr("De deur is dicht."),
   );
 }
 const ray = new T.Raycaster();
@@ -1694,7 +1927,7 @@ renderer.domElement.onclick = (e) => {
         color: "#69bf79",
       };
       move = true;
-      say("Sleep deze boom naar een vrije plek en kies Plaatsen.");
+      say(tr("Sleep deze boom naar een vrije plek en kies Plaatsen."));
       render();
       return;
     }
@@ -1730,7 +1963,7 @@ renderer.domElement.onclick = (e) => {
       investigation.preview = null;
       marks.add(j);
       draw();
-      say("Geteld: " + marks.size + (investigation.border ? " m" : " m²"));
+      say(tr("Geteld: ") + marks.size + (investigation.border ? " m" : " m²"));
       return;
     }
     if (!o?.small && id === selected && i != null) {
@@ -1741,10 +1974,10 @@ renderer.domElement.onclick = (e) => {
         draw();
         say(
           marks.size === gaps(o)
-            ? "Je vond " +
+            ? tr("Je vond ") +
                 marks.size +
-                " lege vakjes. Leg nu voor elk vakje één tegel."
-            : "Geteld: " + marks.size,
+                tr(" lege vakjes. Leg nu voor elk vakje één tegel.")
+            : tr("Geteld: ") + marks.size,
         );
         return;
       }
@@ -1767,15 +2000,19 @@ function startProject(key, color) {
   project = plan;
   render();
   say(
-    "Hier is mijn idee voor een " +
-      plan.title.toLowerCase() +
-      ". Waar wil je het bouwen?",
+    tr("Hier is mijn idee voor een ") +
+      tr(plan.title).toLowerCase() +
+      tr(". Waar wil je het bouwen?"),
   );
 }
 let turnNumber = 0;
 $("chat").onsubmit = async (e) => {
   e.preventDefault();
-  let s = $("idea").value.toLowerCase().trim();
+  let s = command(
+    $("idea").value.toLowerCase().trim(),
+    kinds,
+    Object.keys(colors),
+  );
   $("idea").blur();
   controls.stop();
   $("idea").value = "";
@@ -1783,6 +2020,7 @@ $("chat").onsubmit = async (e) => {
     const t = available(current()).find((t) => t.toLowerCase() === s);
     if (t) return openActivity(t);
   }
+  if (english && projectFor(s)) return startProject(s);
   let { kind, c, pattern, feature } = parse(s, kinds, colors);
   const turn = ++turnNumber,
     object = current(),
@@ -1790,7 +2028,7 @@ $("chat").onsubmit = async (e) => {
     context = studio || investigation;
   if (!s.trim()) return;
   if (/\b(nee|geen|niet doen|laat maar)\b/.test(s))
-    return say("Prima, jij kiest.");
+    return say(tr("Prima, jij kiest."));
   if (
     !feature &&
     s !== "pizzafeest" &&
@@ -1820,11 +2058,13 @@ $("chat").onsubmit = async (e) => {
     if (intent === "pauze" || intent === "nee") {
       reset();
       render();
-      return say("We kunnen later verder spelen.");
+      return say(tr("We kunnen later verder spelen."));
     }
     if (intent === "hoi")
       return say(
-        "Hoi! Ik ben Pip, je digitale bouwhulp. Zullen we een tuinfeest maken?",
+        tr(
+          "Hoi! Ik ben Pip, je digitale bouwhulp. Zullen we een tuinfeest maken?",
+        ),
       );
     if (intent === "verras" && object && !object.small && !draft)
       return commit(
@@ -1833,26 +2073,29 @@ $("chat").onsubmit = async (e) => {
           pattern: "bloem",
           design: Math.floor(Math.random() * 65535) + 1,
         },
-        "Een nieuw bloempatroon!",
+        tr("Een nieuw bloempatroon!"),
       );
     if (["oppervlakte", "omtrek", "breuken", "procenten"].includes(intent)) {
       const topic = intent[0].toUpperCase() + intent.slice(1);
       if (openActivity && object && available(object).includes(topic))
         return openActivity(topic);
-      return say("Kies eerst een tuin, huis of zwembad op het eiland.");
+      return say(tr("Kies eerst een tuin, huis of zwembad op het eiland."));
     }
     if (["groter", "kleiner"].includes(intent)) s = intent;
   }
 
   if (feature) {
-    say("Dat kan ik nog niet bouwen. Zal ik het idee voor je ouders bewaren?");
-    const el = btn($("panel"), "Bewaar idee: " + feature, async () => {
+    if ($("panel").hidden) toggleJournal(true);
+    say(
+      tr("Dat kan ik nog niet bouwen. Zal ik het idee voor je ouders bewaren?"),
+    );
+    const el = btn($("panel"), tr("Bewaar idee: ") + tr(feature), async () => {
       const r = await learning.proposal(feature);
       el.remove();
       say(
         r?.ok
-          ? "Ik heb het idee doorgegeven aan je ouders."
-          : "Dat lukte niet. Probeer het later nog eens.",
+          ? tr("Ik heb het idee doorgegeven aan je ouders.")
+          : tr("Dat lukte niet. Probeer het later nog eens."),
       );
     });
     return;
@@ -1872,7 +2115,8 @@ $("chat").onsubmit = async (e) => {
     if (draft) {
       draft = change;
       render();
-    } else commit(change, "Een nieuw patroon! Met Terug draai je het terug.");
+    } else
+      commit(change, tr("Een nieuw patroon! Met Terug draai je het terug."));
     return;
   }
   const dims = s.match(/(\d+)\s*(?:bij|x|×)\s*(\d+)/);
@@ -1889,8 +2133,8 @@ $("chat").onsubmit = async (e) => {
     render();
     return say(
       move
-        ? "Zo breed? Kies Plaatsen als je tevreden bent."
-        : "Zo breed? Kies Bewaren als je tevreden bent.",
+        ? tr("Zo breed? Kies Plaatsen als je tevreden bent.")
+        : tr("Zo breed? Kies Bewaren als je tevreden bent."),
     );
   }
   if (c && current() && (!kind || (kind === current().kind && !dims)))
@@ -1898,14 +2142,20 @@ $("chat").onsubmit = async (e) => {
   if (kind)
     return start(kind, Number(dims?.[1]), Number(dims?.[2]), c, pattern);
   say(
-    "Dat kan ik nog niet. Probeer “een roze huis”, “zwembad 8 bij 4” of “maak dit groter”.",
+    tr(
+      "Dat kan ik nog niet. Probeer “een roze huis”, “zwembad 8 bij 4” of “maak dit groter”.",
+    ),
   );
 };
+
 const unfinished = state.items.filter((o) => !o.small && gaps(o) > 0).at(-1);
 if (unfinished)
   say(
-    "Welkom terug! Je " +
-      unfinished.kind.toLowerCase() +
-      " is nog niet af. Je kunt verder bouwen of iets nieuws maken.",
+    tr("Welkom terug! Je ") +
+      tr(unfinished.kind).toLowerCase() +
+      tr(" is nog niet af. Je kunt verder bouwen of iets nieuws maken."),
   );
 render();
+
+import { trackPlay } from "./playtime.js";
+trackPlay(headers);

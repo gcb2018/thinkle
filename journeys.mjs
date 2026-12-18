@@ -93,9 +93,9 @@ try {
   await click("Verder spelen");
   await chat("achtbaan");
   await click("Bewaar idee: Achtbaan");
-  await click("🧰 Bouwen ▾");
-  await click("✨ Accessoires");
-  await click("✿ Kleding");
+  await click("Bouwen");
+  await click("Accessoires");
+  await click("Kleding");
   await page.getByText("›", { exact: true }).first().click();
   await saved();
   await click("Klaar");
@@ -111,13 +111,41 @@ try {
   assert.equal(snapshot.items[1].parts.length, 1);
   assert.equal(snapshot.look.style, 1);
   await shot("world");
+  await click("Instellingen");
+  await page.selectOption("#language", "en");
+  await page.waitForSelector("html[lang=en] body>canvas");
+  await click("My island");
+  await page.getByRole("button", { name: /^Pizza ·/ }).click();
+  await click("Money");
+  assert.match(await page.innerText("#panel"), /How much change/);
+  await page.fill("#priceAnswer", "5.00");
+  await click("Check");
+  await feedback("success");
+  await click("Keep playing");
+  await chat("a pink house 6 by 4");
+  assert.match(await page.innerText("#panel"), /Width 6 m/);
+  await click("Cancel");
+  await click("Settings");
+  await page.selectOption("#language", "nl");
+  await page.waitForSelector("html[lang=nl] body>canvas");
+  assert.match(await page.innerText("#panel"), /Tuin ·/);
   if (process.env.TEST_DB) {
+    const island = await page.evaluate(() => localStorage.plot);
     await page.goto(url + "/ouders");
     await page.fill(
       "input",
       await readFile(process.env.TEST_DB + ".parent", "utf8"),
     );
     await click("Open overzicht");
+    await click("Leerinzichten");
+    await page.getByLabel("Speler", { exact: true }).selectOption(island);
+    await page.getByText("Recente fouten").waitFor();
+    assert.match(await page.locator("main").innerText(), /Te laag/);
+    assert.match(
+      await page.locator("main").innerText(),
+      /Na een fout alsnog opgelost\s+([2-9]|[1-9]\d+) van/,
+    );
+    await click("Bouwideeën");
     await page.waitForSelector("text=Goedgekeurd");
     await shot("admin");
     await click("Goedgekeurd");

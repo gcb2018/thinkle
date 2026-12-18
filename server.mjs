@@ -8,18 +8,27 @@ import { readFile, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { topics, defaults } from "./public/learning.js";
+import { difficulties, topics, defaults } from "./public/learning.js";
 import { validWorld, integer, kinds } from "./public/safety.js";
 process.umask(0o077);
 const file = process.env.THINKLE_DB || homedir() + "/.thinkle.sqlite";
 const db = new DatabaseSync(file);
 db.exec(`
+CREATE TABLE IF NOT EXISTS nicknames(plot TEXT PRIMARY KEY, nickname TEXT);
+CREATE TABLE IF NOT EXISTS playtime(plot TEXT, day TEXT, device TEXT, seconds INTEGER, seen INTEGER, PRIMARY KEY(plot,day,device));
 CREATE TABLE IF NOT EXISTS saves(id TEXT PRIMARY KEY, rev INTEGER, data TEXT);
 CREATE TABLE IF NOT EXISTS versions(id TEXT,rev INTEGER,data TEXT,PRIMARY KEY(id,rev));
 CREATE TABLE IF NOT EXISTS learning(plot TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS ideas(feature TEXT PRIMARY KEY,status TEXT);
 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY,data TEXT);
 `);
+if (
+  !db
+    .prepare("PRAGMA table_info(playtime)")
+    .all()
+    .some((c) => c.name === "visits")
+)
+  db.exec("ALTER TABLE playtime ADD COLUMN visits INTEGER DEFAULT 0");
 const config = () =>
   JSON.parse(
     db.prepare("SELECT data FROM config WHERE id=1").get()?.data || "null",
@@ -38,12 +47,17 @@ const development =
   process.env.THINKLE_DEV === "1" ? await import("./dev/server.mjs") : null;
 const files = {
   "/": "public/index.html",
+  "/previews.webp": "public/previews.webp",
+  "/game.css": "public/game.css",
+  "/nunito.woff2": "public/nunito.woff2",
   "/ouders": "public/admin.html",
   "/three.module.js": "node_modules/three/build/three.module.js",
   "/three.core.js": "node_modules/three/build/three.core.js",
 };
 for (const name of [
   "storage",
+  "language",
+  "lang-en",
   "catalog",
   "terrain",
   "island",
@@ -58,6 +72,8 @@ for (const name of [
   "studio",
   "creative",
   "admin",
+  "playtime",
+  "insights",
   "companion",
 ])
   files["/" + name + ".js"] = "public/" + name + ".js";
@@ -125,9 +141,12 @@ http
       if (Object.hasOwn(files, path)) {
         res.setHeader(
           "Content-Type",
-          files[path].endsWith("html")
-            ? "text/html; charset=utf-8"
-            : "text/javascript",
+          {
+            html: "text/html; charset=utf-8",
+            css: "text/css",
+            woff2: "font/woff2",
+            webp: "image/webp",
+          }[files[path].split(".").at(-1)] ?? "text/javascript",
         );
         return send(200, await readFile(files[path]));
       }
@@ -169,11 +188,24 @@ http
           );
         if (admin)
           return send(200, {
+            nicknames: Object.fromEntries(
+              db
+                .prepare("SELECT * FROM nicknames")
+                .all()
+                .map((r) => [r.plot, r.nickname]),
+            ),
+            activity: db
+              .prepare(
+                "SELECT * FROM playtime WHERE day >= date('now','localtime','-29 days') ORDER BY seen DESC",
+              )
+              .all(),
             model: ready(),
             settings: config(),
             ideas: db.prepare("SELECT * FROM ideas").all(),
             plots: db
-              .prepare("SELECT id,rev FROM saves")
+              .prepare(
+                "SELECT id,rev FROM saves UNION ALL SELECT DISTINCT plot,0 FROM learning WHERE plot NOT IN (SELECT id FROM saves)",
+              )
               .all()
               .map(({ id, rev }) => ({
                 id,
@@ -207,6 +239,8 @@ http
         const { action, feature, status, plot, rev, settings } = data;
         if (
           action === "settings" &&
+          (settings.difficulty === undefined ||
+            difficulties.includes(settings.difficulty)) &&
           Array.isArray(settings.topics) &&
           settings.topics.every((t) => topics.includes(t)) &&
           ["Uit", "Rustig", "Balans", "Focus"].includes(settings.intensity) &&
@@ -217,6 +251,20 @@ http
           db.prepare("INSERT OR REPLACE INTO config VALUES(1,?)").run(
             JSON.stringify(settings),
           );
+        } else if (
+          action === "nickname" &&
+          /^[a-f0-9]{32}$/.test(plot) &&
+          typeof data.name === "string" &&
+          data.name.length <= 32
+        ) {
+          if (data.name.trim())
+            db.prepare("INSERT OR REPLACE INTO nicknames VALUES(?,?)").run(
+              plot,
+              data.name.trim(),
+            );
+          else db.prepare("DELETE FROM nicknames WHERE plot=?").run(plot);
+        } else if (action === "clearPlaytime") {
+          db.prepare("DELETE FROM playtime WHERE plot=?").run(plot);
         } else if (action === "delete")
           db.prepare("DELETE FROM learning WHERE plot=?").run(plot);
         else if (
@@ -267,11 +315,31 @@ http
         );
         return send(200);
       }
+      if (path === "/playtime") {
+        const { seconds, device } = data;
+        if (
+          !integer(seconds, 1, 120) ||
+          !["Computer", "Tablet", "Telefoon"].includes(device)
+        )
+          return send(422);
+        db.prepare(
+          "DELETE FROM playtime WHERE day < date('now','localtime','-29 days')",
+        ).run();
+        db.prepare(
+          `INSERT INTO playtime(plot,day,device,seconds,seen,visits) VALUES(?,date('now','localtime'),?,?,?,1)
+          ON CONFLICT(plot,day,device) DO UPDATE SET visits=visits+(visits=0 OR excluded.seen-seen>=1800000), seconds=seconds+excluded.seconds, seen=excluded.seen`,
+        ).run(id, device, seconds, Date.now());
+        return send(200);
+      }
       if (path === "/event") {
         const { topic, type, kind, help, check, session } = data;
         if (
-          !topics.includes(topic) ||
-          !kinds.includes(kind) ||
+          !(
+            (topics.includes(topic) && kinds.includes(kind)) ||
+            (["Roos", "Rikki"].includes(kind) &&
+              ["Optellen", "Tafels", "Dierensommen in stappen"].includes(topic))
+          ) ||
+          (data.task !== undefined && !integer(data.task, 1, 10000000)) ||
           !["start", "hint", "inspect", "retry", "skip", "success"].includes(
             type,
           ) ||
@@ -289,6 +357,20 @@ http
             help,
             check,
             session,
+            ...(data.task === undefined
+              ? {}
+              : {
+                  task: data.task,
+                  hard: data.hard === true,
+                  declined: data.declined === true,
+                  direction: ["low", "high", "correct"].includes(data.direction)
+                    ? data.direction
+                    : undefined,
+                  changed:
+                    typeof data.changed === "boolean"
+                      ? data.changed
+                      : undefined,
+                }),
             time: Date.now(),
           }),
         );

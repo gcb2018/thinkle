@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 import * as T from "./three.module.js";
 import {
   elevation,
@@ -25,6 +26,7 @@ export function explore({
   cam,
   renderer,
   island,
+  items,
   say,
   follow,
   onWalk,
@@ -163,7 +165,7 @@ export function explore({
     $("floorNav").hidden = !floor || !!flight;
     $("floorNav").dataset.level = String(floor);
     $("floorName").textContent =
-      floor === 1 ? "1e verdieping" : "2e verdieping";
+      floor === 1 ? tr("1e verdieping") : tr("2e verdieping");
     $("upstairs").hidden = !floor || !!flight || floor >= house.floors - 1;
   }
   function leaveHouse() {
@@ -172,7 +174,8 @@ export function explore({
     showStairs();
   }
   function climb(item, dir = 1) {
-    if (!canClimb()) return say("Maak eerst je ontwerp af of kies Annuleren.");
+    if (!canClimb())
+      return say(tr("Maak eerst je ontwerp af of kies Annuleren."));
     if (flight || !item || floor + dir >= item.floors || floor + dir < 0)
       return;
     const level = dir === 1 ? floor : floor - 1;
@@ -181,12 +184,12 @@ export function explore({
     if (!floor) {
       const x = Math.floor(start.x) + 0.5,
         z = Math.floor(start.z) + 0.5;
-      if (!paths.free(x, z)) return say("Maak eerst ruimte bij de trap.");
+      if (!paths.free(x, z)) return say(tr("Maak eerst ruimte bij de trap."));
       if (!paths.clear(p.x, p.z, x, z)) {
         const u = Math.trunc(x - item.x < item.w / 2 ? x + 0.5 : x - 0.5);
         const v = Math.trunc(z - item.z < item.d / 2 ? z + 0.5 : z - 0.5);
         if (!paths.clear(u, v, x, z) || !go(u, v))
-          return say("Loop eerst het huis in naar de trap.");
+          return say(tr("Loop eerst het huis in naar de trap."));
       } else onWalk();
     }
     if (floor) {
@@ -269,8 +272,8 @@ export function explore({
       if (level != null) return takeStairs(level);
       onWalk();
       waypoints = floorPath(spot) ?? [];
-      if (!waypoints.length) say("Kies een vrije plek op deze verdieping.");
-    } else say("Kies Trap af om naar beneden te gaan.");
+      if (!waypoints.length) say(tr("Kies een vrije plek op deze verdieping."));
+    } else say(tr("Kies Trap af om naar beneden te gaan."));
   }
   function stop() {
     flight = null;
@@ -290,14 +293,14 @@ export function explore({
   }
   function go(x, z) {
     if (floor || flight) {
-      say("Kies eerst Trap af.");
+      say(tr("Kies eerst Trap af."));
       return false;
     }
     stop();
     const path = route(p, { x, z }, paths);
     if (!path.length) {
       if (Math.hypot(p.x - x, p.z - z) > 1)
-        say("Daar kan ik niet lopen. Kies een vrije plek op het eiland.");
+        say(tr("Daar kan ik niet lopen. Kies een vrije plek op het eiland."));
       return false;
     }
     onWalk();
@@ -352,17 +355,48 @@ export function explore({
       rest = { item, x, z, angle };
       say(
         item.kind === "Kattenmand"
-          ? "Pip doet een dutje. Loop verder om Pip te roepen."
-          : "Druk op Opstaan of loop verder als je klaar bent.",
+          ? tr("Pip doet een dutje. Loop verder om Pip te roepen.")
+          : tr("Druk op Opstaan of loop verder als je klaar bent."),
       );
       return;
     }
-    say("Ik kan er niet bij. Maak naast het meubel wat ruimte.");
+    say(tr("Ik kan er niet bij. Maak naast het meubel wat ruimte."));
   }
   const map = $("atlas");
   function paintMap() {
     const ctx = map.getContext("2d");
     ctx.drawImage(island.map, 0, 0, map.width, map.height);
+    // Plot the big buildable landmarks as soft map footprints. A footprint
+    // follows the saved, rotated world dimensions so it remains aligned after turns.
+    const footprintColors = {
+      Huis: { fill: "#d97355", edge: "#8e4439" },
+      Zwembad: { fill: "#45bfe0", edge: "#176c93" },
+      Tuin: { fill: "#91bd58", edge: "#416c3a" },
+    };
+    for (const item of items()) {
+      const palette = footprintColors[item.kind];
+      if (!palette) continue;
+      const width = item.rot % 2 ? item.d : item.w;
+      const depth = item.rot % 2 ? item.w : item.d;
+      const left = (item.x - bounds.left) * 2;
+      const top = (item.z - bounds.top) * 2;
+      const right = left + width * 2;
+      const bottom = top + depth * 2;
+      ctx.fillStyle = palette.fill;
+      ctx.globalAlpha = 0.78;
+      ctx.fillRect(left, top, right - left, bottom - top);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = palette.edge;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left, top, right - left, bottom - top);
+      if (item.kind === "Huis" && item.floors > 1 && width > 10) {
+        ctx.fillStyle = "#fffdf2";
+        ctx.font = "bold 11px system-ui";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(item.floors), (left + right) / 2, (top + bottom) / 2);
+      }
+    }
     const dot = (x, z, r, c) => {
       ctx.beginPath();
       ctx.arc((x - bounds.left) * 2, (z - bounds.top) * 2, r, 0, Math.PI * 2);
@@ -378,7 +412,11 @@ export function explore({
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#fffbea";
       ctx.fillStyle = "#153e42";
-      const args = [name, (x - bounds.left) * 2 + 8, (z - bounds.top) * 2 - 4];
+      const args = [
+        tr(name),
+        (x - bounds.left) * 2 + 8,
+        (z - bounds.top) * 2 - 4,
+      ];
       ctx.strokeText(...args);
       ctx.fillText(...args);
     }
@@ -402,7 +440,7 @@ export function explore({
   };
   for (const [name, [x, z]] of Object.entries(places)) {
     const button = document.createElement("button");
-    button.textContent = name;
+    button.textContent = tr(name);
     button.onclick = () => {
       dialog.close();
       go(x, z);
@@ -411,7 +449,7 @@ export function explore({
   }
   $("view").onclick = () => {
     top = !top;
-    $("view").textContent = top ? "◇ Verkennen" : "⌗ Bovenaanzicht";
+    $("view").textContent = top ? tr("Verkennen") : tr("Bovenaanzicht");
     camera();
   };
   function magnify(step) {
@@ -466,6 +504,7 @@ export function explore({
     "d",
   ]);
   window.addEventListener("keydown", (e) => {
+    if ($("settings").open) return;
     const k = e.key.toLowerCase();
     if (flight && controls.has(k)) return;
     if (e.key === "Escape") {
@@ -629,7 +668,7 @@ export function explore({
         p.z = end.z;
       } else if (!active) {
         stop();
-        say("Zo lukt het niet. Kies een andere plek op het pad.");
+        say(tr("Zo lukt het niet. Kies een andere plek op het pad."));
       }
       if (!waypoints.length) pointer.visible = false;
     }
@@ -653,7 +692,7 @@ export function explore({
         showStairs();
       }
     }
-    const zone = region(p.x, p.z);
+    const zone = tr(region(p.x, p.z));
     if ($("zone").textContent !== zone) $("zone").textContent = zone;
     const resting = rest && !waypoints.length;
     const basket = resting && rest.item.kind === "Kattenmand";
@@ -674,7 +713,7 @@ export function explore({
       if (!climbing) p.y = stairPoint(house, floor, 0).y;
     } else if (basket) {
       $("stand").hidden = false;
-      $("stand").textContent = "Pip roepen";
+      $("stand").textContent = tr("Pip roepen");
       p.y = floor ? stairPoint(house, floor, 0).y : paths.height(p.x, p.z);
       hero.rotation.y = Math.atan2(rest.x - p.x, rest.z - p.z);
       rest.from ??= pip.position.clone();
@@ -695,7 +734,7 @@ export function explore({
       pip.rotation.set(0.23 * f, rest.angle + 0.55, 0, "YXZ");
       pawRipple.visible = false;
     } else if (resting) {
-      $("stand").textContent = "Opstaan";
+      $("stand").textContent = tr("Opstaan");
       rest.exit ??= p.clone();
       $("stand").hidden = false;
       const y = elevation(rest.x, rest.z) + floor * storeyHeight;

@@ -1,59 +1,263 @@
 <!doctype html>
 <html lang="nl">
-  <meta charset="utf-8" /><title>Thinkle · Ouders</title>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Thinkle · Ouders</title>
   <style>
-    body {
-      margin: 4vw auto;
-      max-width: 950px;
-      background: #eff6ed;
-      color: #173c35;
-      font: 16px/1.6 system-ui;
-      padding: 20px;
+    @font-face {
+      font-family: Nunito;
+      src: url(/nunito.woff2);
     }
-    section {
-      padding: 20px;
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f7f9;
+      color: #1b3035;
+      font: 15px/1.5 system-ui;
+    }
+    form,
+    section,
+    .metric {
       background: white;
-      border-radius: 20px;
-      margin: 12px 0;
+      border: 1px solid #dfe5e7;
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 18px;
+      overflow: auto;
+    }
+    form {
+      max-width: 430px;
+      margin: 12vh auto;
+      padding: 32px;
+    }
+    h1,
+    h2,
+    strong,
+    b {
+      font-family: Nunito, system-ui;
+      font-weight: 800;
+      margin: 0;
+    }
+    h1,
+    strong {
+      font-size: 32px;
+    }
+    h2 {
+      font-size: 19px;
+      margin-bottom: 14px;
+    }
+    p,
+    small,
+    th {
+      color: #536670;
     }
     button,
     input,
     select {
       font: inherit;
-      padding: 6px;
-      border-radius: 8px;
+      border: 1px solid #d7dfe3;
+      padding: 9px 13px;
+      border-radius: 9px;
+      background: white;
+      color: inherit;
       margin: 4px;
     }
     button {
-      background: #166250;
-      color: white;
       cursor: pointer;
-      border: none;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #edf4f3;
+    }
+    form button,
+    section > button:last-child {
+      background: #126856;
+      color: white;
     }
     label {
       display: inline-block;
-      margin: 4px;
+      margin: 6px;
     }
-    td,
-    th {
+    input {
+      accent-color: #126856;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #eee;
+    }
+    aside {
+      background: white;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 235px;
+      padding: 26px 18px;
+      border-right: 1px solid #dee4e6;
+      overflow: auto;
+    }
+    aside b {
+      display: block;
+      font-size: 23px;
+      padding-left: 12px;
+      color: #106854;
+    }
+    aside small {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      font-size: 11px;
+      font-weight: 700;
+      margin: 30px 12px 9px;
+    }
+    aside button {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      margin: 3px 0;
+      border: none;
       text-align: left;
-      padding: 6px;
-      border-bottom: 1px solid #ccc;
+      gap: 12px;
+      color: #50636c;
+    }
+    aside button:before {
+      content: attr(data-icon);
+      font: 20px system-ui;
+      width: 21px;
+      text-align: center;
+    }
+    [aria-current] {
+      background: #e2f4ed;
+      color: #106854;
+    }
+    main {
+      margin-left: 235px;
+      padding: 36px 5vw;
+      max-width: 1390px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.2;
+    }
+    .metric:first-child {
+      background: #114f46;
+      color: white;
+    }
+    .chart {
+      display: flex;
+      gap: 3%;
+      height: 174px;
+      align-items: end;
+    }
+    .day {
+      flex: 1;
+      text-align: center;
+      min-width: 0;
+      font-size: 13px;
+      color: #54656e;
+    }
+    .bar {
+      margin: 6px auto;
+      max-width: 52px;
+      border-radius: 7px 7px 2px 2px;
+      background: #48ac94;
+      min-height: 2px;
+    }
+    .day:last-child .bar {
+      background: #126856;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    th,
+    td {
+      text-align: left;
+      padding: 13px 10px;
+      border-bottom: 1px solid #ebeff0;
+    }
+    th {
+      font-size: 13px;
+      background: #f7f9fa;
     }
     details {
-      margin: 12px;
+      margin: 16px 0;
+    }
+    summary {
+      cursor: pointer;
+    }
+    @media (max-width: 780px) {
+      aside {
+        position: static;
+        width: auto;
+        padding: 12px;
+      }
+      aside button {
+        display: inline-flex;
+        width: auto;
+        font-size: 14px;
+        padding: 7px;
+      }
+      aside button:before {
+        display: none;
+      }
+      aside small {
+        margin: 8px 7px 0;
+      }
+      main {
+        margin: 0;
+        padding: 16px;
+      }
+      section,
+      .metric {
+        padding: 12px;
+      }
+      .cards {
+        gap: 5px;
+      }
+      .metric {
+        font-size: 12px;
+        padding: 9px;
+      }
+      strong {
+        font-size: 18px;
+      }
+      .day {
+        font-size: 11px;
+      }
+      h1 {
+        font-size: 25px;
+      }
     }
   </style>
-  <h1>Thinkle · Ouders</h1>
-  <p>
-    Voor ouders op het thuisnetwerk. Pip werkt lokaal. Geen externe aanvragen,
-    chatopslag of AI-kosten.
-  </p>
   <form>
-    <input type="password" placeholder="Ouderwachtwoord" required /><button>
-      Open overzicht
-    </button>
+    <h1>Thinkle · Ouders</h1>
+    <p>Voor ouders op het thuisnetwerk. Pip werkt lokaal.</p>
+    <input
+      type="password"
+      autocomplete="current-password"
+      aria-label="Ouderwachtwoord"
+      placeholder="Ouderwachtwoord"
+      required
+    /><button>Open overzicht</button>
   </form>
+  <aside hidden></aside>
   <main></main>
   <script type="module" src="/admin.js"></script>
 </html>

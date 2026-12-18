@@ -1,490 +1,118 @@
 <!doctype html>
 <html lang="nl">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta charset="utf-8" /><title>Thinkle · Mijn eiland</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #aee6ee;
-      color: #233f41;
-      font:
-        16px/1.45 ui-rounded,
-        "Trebuchet MS",
-        sans-serif;
-      overflow: hidden;
-    }
-    canvas {
-      display: block;
-      cursor: pointer;
-    }
-    header,
-    aside,
-    footer,
-    #tools {
-      position: fixed;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    header {
-      left: 22px;
-      right: 22px;
-      top: 18px;
-    }
-    header strong {
-      font: bold 30px Georgia;
-      color: #204950;
-      letter-spacing: -1px;
-    }
-    #status {
-      margin-right: auto;
-      font-size: 13px;
-    }
-    aside,
-    footer,
-    button,
-    input {
-      border-radius: 16px;
-      background: #fffdf3;
-      border: 0;
-      padding: 10px 14px;
-      color: inherit;
-      font: inherit;
-    }
-    aside,
-    footer,
-    button {
-      box-shadow:
-        0 4px 0 #20545623,
-        0 6px 20px #26506f12;
-    }
-    button {
-      font-weight: bold;
-      cursor: pointer;
-      padding: 9px 13px;
-    }
-    button:hover {
-      background: #ffdf88;
-      transform: translateY(-2px);
-    }
-    button:active {
-      transform: translateY(1px);
-    }
-    aside {
-      right: 18px;
-      top: 82px;
-      width: 272px;
-      display: block;
-      padding: 18px;
-      max-height: calc(100vh - 100px);
-      overflow: auto;
-    }
-    h2 {
-      font: bold 23px Georgia;
-      margin: 0 0 10px;
-    }
-    p {
-      margin: 9px 0;
-    }
-    article {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin: 10px 0;
-    }
-    article span {
-      flex: 1;
-    }
-    aside button,
-    footer button {
-      background: #e2f1e7;
-      box-shadow: none;
-      padding: 7px 11px;
-    }
-    .go {
-      background: #235e58;
-      color: white;
-    }
-    .go:hover {
-      background: #397c70;
-    }
-    #tools {
-      left: 20px;
-      top: 95px;
-      flex-direction: column;
-      align-items: stretch;
-    }
-    #tools button {
-      text-align: left;
-    }
-    footer {
-      bottom: 18px;
-      left: 20px;
-      width: min(620px, 65vw);
-      display: block;
-      padding: 14px 18px;
-    }
-    input {
-      background: #eff2e9;
-      min-width: 0;
-      width: 60px;
-      padding: 8px;
-    }
-    form {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    form input {
-      flex: 1;
-    }
-    b {
-      color: #8e471e;
-    }
-    small {
-      font-size: 13px;
-    }
-    .dot {
-      width: 32px;
-      height: 32px;
-      border: 2px solid #fff;
-      box-shadow: 0 0 0 1px #abc;
-    }
-    hr {
-      border: 1px solid #edeadd;
-    }
-  </style>
-  <style>
-    #feedback {
-      position: fixed;
-      pointer-events: none;
-      left: 45%;
-      top: 12%;
-      transform: translateX(-50%);
-      border-radius: 24px;
-      padding: 12px 24px;
-      color: white;
-      background: #067345;
-      box-shadow: 0 6px 15px #17412744;
-      font-size: 20px;
-      font-weight: bold;
-      z-index: 5;
-    }
-    #feedback[data-outcome="retry"] {
-      background: #ae3136;
-    }
-    .exercises {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin: 6px 0 12px;
-    }
-    #panel .exercises button {
-      padding: 6px 8px;
-      font-size: 14px;
-      background: #d9efdf;
-      color: #194e44;
-    }
-    #panel .exercises button:hover {
-      background: #ffe5a7;
-    }
-    .patch {
-      display: grid;
-      grid-template-columns: repeat(var(--cols), 1fr);
-      gap: 2px;
-      margin: 12px 0;
-    }
-    .patch button {
-      padding: 0;
-      aspect-ratio: 1;
-      border-radius: 4px;
-      background: #a9d887;
-      max-height: 52px;
-    }
-    .patch button.picked {
-      background: radial-gradient(
-        circle,
-        #ffe953 20%,
-        #ef6684 21% 52%,
-        #649d53 53%
-      );
-    }
-    .snacks button {
-      background: #f5ebd6;
-      font-size: 22px;
-    }
-    .snacks button.picked {
-      background: #ffda72;
-      box-shadow: inset 0 0 0 3px #246355;
-    }
-    .pizza {
-      width: 195px;
-      height: 195px;
-      position: relative;
-      margin: 12px auto;
-      border-radius: 50%;
-      background: #c27232;
-      box-shadow: 0 5px 0 #98452c;
-    }
-    .pizza button {
-      position: absolute;
-      inset: 0;
-      clip-path: polygon(50% 50%, 34.4% 1%, 65.6% 1%);
-      background:
-        radial-gradient(circle at 50% 19%, #cd4937 6%, transparent 7%),
-        radial-gradient(circle at 53% 34%, #9fb44a 3%, transparent 4%),
-        radial-gradient(#ffdc79 63%, #e39645 64%);
-      border-radius: 50%;
-      transform: rotate(calc(var(--i) * 36deg));
-    }
-    .pizza button.picked {
-      filter: saturate(1.7);
-      transform: rotate(calc(var(--i) * 36deg)) translateY(-7px);
-      background:
-        radial-gradient(circle at 50% 20%, #ffc440 6%, transparent 7%), #ec6749;
-    }
-    .pizza button:hover,
-    .patch button:hover {
-      filter: brightness(1.18);
-    }
-    .sample {
-      box-shadow: inset 0 0 0 3px #344f92;
-    }
-    .pizza .sample {
-      filter: hue-rotate(175deg);
-    }
-    [data-result="yes"] {
-      outline: 4px solid #23ae72;
-    }
-    [data-result="no"] {
-      outline: 4px dashed #ce3444;
-    }
-    .legend {
-      font-weight: bold;
-      font-size: 17px;
-    }
-    .track {
-      background: #e5e3d4;
-      height: 12px;
-      margin: 5px 0;
-    }
-    .track div {
-      background: #159695;
-      height: 100%;
-    }
-    .plates {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 12px;
-    }
-    .plates span {
-      font-size: 13px;
-      border: 1px solid #d6ddd4;
-      padding: 3px;
-      border-radius: 12px;
-    }
-    #tools {
-      max-height: calc(100vh - 260px);
-      overflow: auto;
-      padding: 5px;
-    }
-    #tools button {
-      padding: 8px 11px;
-    }
-    aside {
-      width: 292px;
-    }
-    aside button {
-      font-size: 15px;
-    }
-    #panel button.suggest {
-      background: #ffe3a3;
-    }
-    #panel {
-      scrollbar-width: thin;
-    }
-    #panel article {
-      margin: 8px 0;
-    }
-    #panel button:focus-visible {
-      outline: 3px solid #3459be;
-    }
-    footer {
-      max-height: 180px;
-      overflow: auto;
-    }
-    details summary {
-      cursor: pointer;
-      padding: 7px 0;
-      font-weight: bold;
-    }
-  </style>
+  <link rel="stylesheet" href="/game.css" />
   <output hidden id="feedback" aria-live="polite"></output>
   <header>
-    <strong>Thinkle</strong>
+    <div class="brand">
+      <svg viewBox="0 0 46 46" aria-hidden="true">
+        <path fill="#298765" d="M22 30C4 31 2 17 2 10c13-2 23 5 20 20" />
+        <path fill="#83b942" d="M23 27C18 10 32 3 43 3c1 16-6 25-20 24" />
+        <path
+          d="M11 18q13 10 12 21m0-7q1-12 11-20"
+          stroke="#154d42"
+          stroke-width="4"
+          fill="none"
+          stroke-linecap="round"
+        />
+      </svg>
+      <div>Thinkle<span id="zone"></span></div>
+    </div>
     <button id="kit" aria-controls="tools" aria-expanded="false">
-      🧰 Bouwen ▾
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M18 10 3 25q-2 3 2 5l3-1 14-16" fill="#ca7044" />
+        <path d="M8 5q8-6 16 2l6 6-7 7-5-6 1-2-5-5Z" fill="#fafff7" />
+        <path d="m22 18 7-7 2 3-7 7Z" fill="#82b3c2" /></svg
+      ><span>Bouwen</span>
     </button>
-
-    <button id="stand" hidden>Opstaan</button
-    ><button id="mapToggle">Kaart</button><span id="zone"></span
-    ><button id="saveIsland" disabled>Bewaar</button><span id="status" aria-live="polite"></span><button id="undo">↶ Terug</button
-    ><button id="view">⌗ Bovenaanzicht</button><button id="zoom">＋</button
-    ><button id="out">−</button>
-    <button
-      id="sound"
-      aria-label="Natuurgeluiden"
-      aria-pressed="true"
-      title="Geluid uitzetten"
-    >
-      🔊
+    <button id="mapToggle">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#ffd47d" d="m2 8 9-4 10 4 9-4v20l-9 4-10-4-9 4Z" />
+        <path fill="#85cead" d="M11 4v20l10 4V8Z" />
+        <path d="M6 17q4-6 10-1t10-3" stroke-dasharray="2 4" />
+        <circle cx="25" cy="12" r="3" fill="#f87658" />
+      </svg>
+      <span>Kaart</span>
     </button>
+    <button id="stand" class="go" hidden>Opstaan</button>
+    <div class="utilities">
+      <button id="journal" aria-controls="panel" aria-expanded="false">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="5" y="3" width="22" height="26" rx="4" fill="#76bfab" />
+          <path d="M10 3v26M6 24h21v4H8Z" fill="#fff3c7" />
+          <path
+            d="m18 8 2 3 4 1-3 3v4l-3-2-4 2 .5-4-2.5-3 4-1Z"
+            fill="#ffdb72"
+            stroke-width="1.3"
+          />
+        </svg>
+        <span>Mijn eiland</span>
+      </button>
+      <button id="undo" aria-label="Terug" title="Terug">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5 3 11l6 6M4 11h10q7 0 7 9" />
+        </svg>
+      </button>
+      <button id="saveIsland" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M9 16l3 3 5-6"
+          />
+        </svg>
+        <span>Bewaar</span>
+      </button>
+      <button
+        id="settingsOpen"
+        aria-haspopup="dialog"
+        aria-label="Instellingen"
+        title="Instellingen"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="m10 2-.7 2.4-2 1.1L5 5l-2 3.5L4.7 10v4L3 15.5 5 19l2.3-.5 2 1.1L10 22h4l.7-2.4 2-1.1 2.3.5 2-3.5-1.7-1.5v-4L21 8.5 19 5l-2.3.5-2-1.1L14 2Z"
+          />
+          <circle cx="12" cy="12" r="3.3" />
+        </svg>
+      </button>
+      <span id="status" aria-live="polite"></span>
+    </div>
   </header>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <button class="close" id="settingsClose" aria-label="Sluiten">×</button>
+    <h2 id="settingsTitle">Instellingen</h2>
+    <label for="language"
+      ><span>Taal</span>
+      <select id="language">
+        <option value="nl">Nederlands</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <div>
+      <span id="soundTitle">Natuurgeluiden</span
+      ><button
+        id="sound"
+        aria-labelledby="soundTitle"
+        aria-pressed="true"
+      ></button>
+    </div>
+    <div><span>Camera</span><button id="view">Bovenaanzicht</button></div>
+    <div>
+      <span>Zoom</span>
+      <div class="zoomButtons">
+        <button id="out" aria-label="Uitzoomen">−</button
+        ><button id="zoom" aria-label="Inzoomen">+</button>
+      </div>
+    </div>
+  </dialog>
   <div id="floorNav" hidden>
     <strong id="floorName"></strong>
     <button id="downstairs" class="go">Trap af</button>
     <button id="upstairs">Trap op</button>
   </div>
-  <style>
-    [hidden] {
-      display: none !important;
-    }
-    #floorNav {
-      position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:4;display:flex;
-      flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;
-      background:#fffdf3;border-radius:20px;box-shadow:0 6px 20px #15453133;
-      max-width:calc(100vw - 64px);
-    }
-    body:has(#tools:not([hidden])) #floorNav {display:none}
-    body > canvas {
-      touch-action: none;
-    }
-    header {
-      background: #fffdf3ef;
-      box-shadow: 0 6px 25px #15453120;
-      border-radius: 22px;
-      padding: 5px 12px;
-    }
-    header button {
-      box-shadow: none;
-      background: #ecf0df;
-    }
-    #kit {
-      background: #246355;
-      color: white;
-    }
-    #kit:hover,
-    #kit[aria-expanded="true"] {
-      background: #377c68;
-    }
-    #tools {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      background: #fffdf3;
-      padding: 12px;
-      border-radius: 20px;
-      box-shadow: 0 8px 26px #17394438;
-      z-index: 5;
-      top: 82px;
-    }
-    #tools button {
-      background: #eff4e6;
-      box-shadow: none;
-    }
-    #tools .groups {
-      grid-column: 1/-1;
-      display: flex;
-      gap: 4px;
-    }
-    #tools .groups button {
-      flex: 1;
-      font-size: 14px;
-      text-align: center;
-      padding: 8px;
-    }
-    #tools .groups button[aria-pressed="true"] {
-      background: #246355;
-      color: white;
-    }
-    #tools button:hover {
-      background: #ffde84;
-    }
-    #invite {
-      position: fixed;
-      transform: translate(-50%, -100%);
-      width: 260px;
-      box-shadow: 0 4px 24px #30402f45;
-      border-radius: 22px;
-      padding: 14px 18px;
-      background: #fffbea;
-      z-index: 4;
-    }
-    #invite:after {
-      content: "";
-      position: absolute;
-      bottom: -12px;
-      left: 45%;
-      border-top: 13px solid #fffbea;
-      border-left: 12px solid transparent;
-      border-right: 12px solid transparent;
-    }
-    #invite button {
-      padding: 7px 12px;
-    }
-    #mapDialog {
-      border: 0;
-      border-radius: 24px;
-      padding: 22px;
-      background: #fffbea;
-      color: #224c48;
-      max-height: 92vh;
-    }
-    #mapDialog::backdrop {
-      background: #172d3780;
-    }
-    #atlas {
-      width: min(60vw, 65vh, 560px);
-      border-radius: 16px;
-      cursor: crosshair;
-      margin: 10px auto;
-    }
-    #landmarks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    #landmarks button {
-      background: #e5efdc;
-      font-size: 14px;
-      padding: 7px 10px;
-    }
-    #closeMap {
-      float: right;
-    }
-    #zone {
-      font-weight: bold;
-      font-size: 14px;
-    }
-    @media (max-width: 1050px) {
-      header {
-        gap: 4px;
-      }
-      header button {
-        padding: 7px;
-        font-size: 13px;
-      }
-      #zone {
-        display: none;
-      }
-    }
-  </style>
   <nav hidden id="tools"></nav>
   <section id="invite" hidden aria-live="polite">
-    <b>✦ Pip</b>
+    <b>Pip</b>
     <p id="prompt"></p>
     <button id="accept" class="go">Ja, leuk!</button>
     <button id="later">Later</button>
@@ -497,19 +125,78 @@
       width="520"
       height="416"
     ></canvas>
+    <div id="mapLegend" aria-label="Kaartlegenda">
+      <span><i class="houseKey"></i>Huis</span>
+      <span><i class="poolKey"></i>Zwembad</span>
+      <span><i class="gardenKey"></i>Tuin</span>
+    </div>
     <div id="landmarks"></div>
   </dialog>
-  <aside id="panel"></aside>
+  <aside hidden id="panel"></aside>
   <footer>
-    <b>✦ Pip</b>　<span aria-live="polite" id="say"
-      >Wat wil je vandaag maken? Kies Bouwen of vertel me je idee!</span
-    >
+    <svg class="pip" viewBox="0 0 84 80" aria-hidden="true">
+      <path
+        d="M12 37Q8 23 14 7q3-5 22 10 7-2 14 0Q67 1 71 8q5 14 2 29C88 84-3 84 12 37Z"
+        stroke="#fffcf1"
+        stroke-width="10"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M12 37Q8 23 14 7q3-5 22 10 7-2 14 0Q67 1 71 8q5 14 2 29C88 84-3 84 12 37Z"
+        fill="#ffac46"
+        stroke="#984620"
+        stroke-width="2.6"
+      />
+      <path d="M18 14q-3 8-1 16l11-9Zm48 0q3 8 1 16l-11-9Z" fill="#fa7465" />
+      <path d="M27 21q9 21 9-3l1-1 5 15 5-15 1 1q0 23 9 3" fill="#d86b2a" />
+      <path
+        d="M15 49q5-6 15-1 12-10 24 0 10-5 17 1c-4 25-52 25-56 0"
+        fill="#fff6da"
+      />
+      <g fill="#402c2b">
+        <ellipse cx="28" cy="39" rx="4" ry="5.6" />
+        <ellipse cx="56" cy="39" rx="4" ry="5.6" />
+        <path d="M38 44q4-3 8 0l-4 4Z" />
+      </g>
+      <g fill="white">
+        <circle cx="29" cy="37" r="1.5" />
+        <circle cx="57" cy="37" r="1.5" />
+      </g>
+      <path
+        d="M36 50q3 5 6-2 3 7 6 2M20 46 6 44m14 7L7 55m57-9 14-2m-14 7 13 4"
+        stroke="#623a2a"
+        stroke-linecap="round"
+        fill="none"
+        stroke-width="2"
+      />
+    </svg>
+    <div class="dialogue">
+      <b>Pip</b
+      ><span aria-live="polite" id="say"
+        >Wat wil je vandaag maken? Kies Bouwen of vertel me je idee!</span
+      >
+    </div>
     <form id="chat">
       <input
         id="idea"
         placeholder="Bijv. een zwembad van 8 bij 4"
         maxlength="160"
-      /><button>Stuur ↗</button><button type="button" id="help">Help</button>
+        aria-label="Vertel Pip je idee"
+      />
+      <button id="send" aria-label="Stuur" title="Stuur">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m3 3 19 9-19 9 4-9Zm4 9h14" />
+        </svg>
+      </button>
+      <button type="button" id="help">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#ffcf55"
+            d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9Z"
+          />
+          <path d="M10 21h4m-2-5v-5" /></svg
+        >Help
+      </button>
     </form>
   </footer>
   <script type="module" src="/game.js"></script>

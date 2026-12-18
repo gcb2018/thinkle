@@ -15,9 +15,11 @@ export async function director(headers) {
     fetch(path, { method: "POST", headers, body: JSON.stringify(data) }).catch(
       () => {},
     );
-  function record(type) {
+  let sequence = 0,
+    previousAnswer;
+  function record(type, details = {}) {
     if (!active) return;
-    const event = { ...active, type, time: Date.now(), session };
+    const event = { ...active, ...details, type, time: Date.now(), session };
     events.push(event);
     send("/event", event);
   }
@@ -28,9 +30,13 @@ export async function director(headers) {
     }
     active = null;
   }
-  function start(o, topic) {
+  function start(o, topic, hard = false, declined = false) {
     skip();
+    previousAnswer = undefined;
     active = {
+      task: ++sequence,
+      hard,
+      declined,
       id: o.id,
       kind: o.kind,
       topic,
@@ -40,9 +46,14 @@ export async function director(headers) {
     };
     record("start");
   }
-  function result(pass) {
+  function result(pass, actual, expected) {
     if (!active || active.done) return;
-    record(pass ? "success" : "retry");
+    record(pass ? "success" : "retry", {
+      direction: pass ? "correct" : actual < expected ? "low" : "high",
+      changed:
+        previousAnswer === undefined ? undefined : previousAnswer !== actual,
+    });
+    previousAnswer = actual;
     active.done = pass;
   }
   function hint() {
@@ -70,7 +81,7 @@ export async function director(headers) {
     return picked;
   }
   function decline(o, t) {
-    start(o, t);
+    start(o, t, false, true);
     skip();
   }
   return {
@@ -82,6 +93,8 @@ export async function director(headers) {
     skip,
     opportunity,
     decline,
+    successes: (topic) =>
+      events.filter((e) => e.topic === topic && e.type === "success").length,
     stats: (t) => progress(events, t, settings.interval),
     proposal: (feature) => send("/proposal", { feature }),
   };

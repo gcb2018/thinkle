@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 import { food } from "./math.js";
 import { available } from "./studio.js";
 const $ = (id) => document.getElementById(id);
@@ -26,48 +27,53 @@ export function invitations({ learning, pip, cam, objects, open, start }) {
     const text = {
       Breuken:
         o?.kind === "Tuin"
-          ? "Zullen we een deel van je tuin vol bloemen zetten?"
+          ? tr("Zullen we een deel van je tuin vol bloemen zetten?")
           : o?.kind === "Pizza"
-            ? "Wil je een stukje pizza met me delen?"
-            : "Maken we een sterrenpatroon op een deel van de vloer?",
-      Geld: "Wat kost onze bestelling bij de pizzeria?",
-      Delen: "Delen we de rekening van onze pizza?",
-      Vermenigvuldigen: "Help je de borden voor ons pizzafeest klaarzetten?",
-      Korting: "Er is korting op pizza! Wat betalen we nu?",
+            ? tr("Wil je een stukje pizza met me delen?")
+            : tr("Maken we een sterrenpatroon op een deel van de vloer?"),
+      Geld: tr("Wat kost onze bestelling bij de pizzeria?"),
+      Delen: tr("Delen we de rekening van onze pizza?"),
+      Vermenigvuldigen: tr(
+        "Help je de borden voor ons pizzafeest klaarzetten?",
+      ),
+      Korting: tr("Er is korting op pizza! Wat betalen we nu?"),
       Procenten:
         o?.kind === "Tuin"
-          ? "Kun je een percentage van de tuin laten bloeien?"
+          ? tr("Kun je een percentage van de tuin laten bloeien?")
           : o?.kind === "Pizza"
-            ? "Welk percentage van de pizza zullen we delen?"
-            : "Versier je een percentage van de vloer?",
-      Kommagetallen: "Ik heb een kommagetal. Kun jij dat deel laten zien?",
+            ? tr("Welk percentage van de pizza zullen we delen?")
+            : tr("Versier je een percentage van de vloer?"),
+      Kommagetallen: tr("Ik heb een kommagetal. Kun jij dat deel laten zien?"),
       Oppervlakte:
-        "Hoeveel vierkante tegels passen er precies in je " +
-        (o?.kind || "").toLowerCase() +
+        tr("Hoeveel vierkante tegels passen er precies in je ") +
+        tr(o?.kind || "").toLowerCase() +
         "?",
       Omtrek:
         o?.kind === "Tuin"
-          ? "Hoeveel hek hebben we nodig om de tuin?"
-          : "Hoelang wordt een lint om je " +
-            (o?.kind || "").toLowerCase() +
+          ? tr("Hoeveel hek hebben we nodig om de tuin?")
+          : tr("Hoelang wordt een lint om je ") +
+            tr(o?.kind || "").toLowerCase() +
             "?",
     };
     if (food[o?.kind] && o.kind !== "Pizza") {
-      const name = food[o.kind].unit;
-      text.Breuken = "Welke " + name + " mag ik? Zullen we eerlijk delen?";
-      text.Procenten = "Welk percentage van de " + name + " geef je mij?";
-      text.Geld = "Hoeveel kosten de " + name + " samen?";
-      text.Delen = "Delen we de rekening voor de " + name + "?";
+      const name = tr(food[o.kind].unit);
+      text.Breuken =
+        tr("Welke ") + name + tr(" mag ik? Zullen we eerlijk delen?");
+      text.Procenten =
+        tr("Welk percentage van de ") + name + tr(" geef je mij?");
+      text.Geld = tr("Hoeveel kosten de ") + name + tr(" samen?");
+      text.Delen = tr("Delen we de rekening voor de ") + name + "?";
       text.Vermenigvuldigen =
-        "Hoeveel " + name + " hebben we voor alle borden nodig?";
-      text.Korting = "De " + name + " zijn in de aanbieding! Wat betaal je nu?";
+        tr("Hoeveel ") + name + tr(" hebben we voor alle borden nodig?");
+      text.Korting =
+        tr("De ") + name + tr(" zijn in de aanbieding! Wat betaal je nu?");
     }
     current = { o, topic };
     $("prompt").textContent = o
       ? text[topic]
       : topic === "Tuin"
-        ? "Zullen we hier een bloementuin aanleggen?"
-        : "Zin in een pizzafeest op het eiland?";
+        ? tr("Zullen we hier een bloementuin aanleggen?")
+        : tr("Zin in een pizzafeest op het eiland?");
     $("accept").onclick = () => {
       hide();
       if (o) open(o, topic);

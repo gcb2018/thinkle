@@ -25,6 +25,15 @@ assert.equal(
   (await request("/admin", { action: "delete", plot: id })).status,
   401,
 );
+for (let i = 0; i < 2; i++)
+  assert.equal(
+    (await request("/playtime", { device: "Tablet", seconds: 15 })).status,
+    200,
+  );
+const usage = (await admin()).activity.find((r) => r.plot === id);
+assert.equal(usage.visits, 1);
+assert.equal(usage.seconds, 30);
+await admin({ action: "clearPlaytime", plot: id });
 const { settings, model } = await admin();
 assert(model);
 assert.equal(

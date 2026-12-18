@@ -22,9 +22,9 @@ try {
   await p.waitForSelector("body>canvas");
   await p.waitForTimeout(600);
   await shot("start");
-  await click("🧰 Bouwen ▾");
+  await click("Bouwen");
   await shot("tools");
-  await click("🧰 Bouwen ▾");
+  await click("Bouwen");
   await p.keyboard.down("ArrowLeft");
   await p.waitForTimeout(900);
   await p.keyboard.up("ArrowLeft");
@@ -47,9 +47,9 @@ try {
     { timeout: 35000 },
   );
   await shot("summit");
-  await click("🧰 Bouwen ▾");
-  await click("🏡 Buiten");
-  await click("❀ Tuin");
+  await click("Bouwen");
+  await click("Buiten");
+  await click("Tuin");
   await click("Plaatsen");
   await p.waitForSelector("text=✓ Opgeslagen");
   await p.waitForSelector("#invite:not([hidden])");

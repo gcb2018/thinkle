@@ -1,6 +1,10 @@
 # Thinkle
 
-A Dutch creative learning world for desktop browsers on a trusted home network. Open [Thinkle](http://10.0.1.148:5067) with WebGL 2. Use the same browser profile and URL next time. The browser holds a random island key. Clearing site data or using private browsing can lose access to that island.
+A Dutch and English creative learning world for desktop browsers on a trusted home network. Open [Thinkle](http://10.0.1.148:5067) with WebGL 2. Use the same browser profile and URL next time. The browser holds a random island key. Clearing site data or using private browsing can lose access to that island.
+
+## Language
+
+Open the cog in the upper right and choose Nederlands or English. The same menu contains nature sounds, camera view and zoom. Open the notebook (Mijn eiland / My island) for your objects and Pip’s ideas. Switching reloads the game and keeps the same island and learning history. Finish any preview and wait for the save confirmation first. The browser remembers the language. Try “a pink house 6 by 4” or “pool 8 by 4”. Both decimal points and commas work for money. English text and command aliases live in `public/lang-en.js`. Dutch is the fallback. Keep item names and topic identifiers in Dutch in saves and events.
 
 ## Explore
 
@@ -29,6 +33,14 @@ The original 20 × 16 plot remains in the meadow. The coastline now encloses abo
 
 On the home network open [Ouders](http://10.0.1.148:5067/ouders). The server creates a local password on first run. Read it on the Mac mini with `cat ~/.thinkle.sqlite.parent`. The dashboard API accepts requests from the Mac mini and its home subnet (10.0.1.0/24) with that password. Browsing to /admin also opens the login page. Keep the service on a trusted private network. HTTP traffic is unencrypted.
 
+
+
+**Overzicht** shows seven days of activity. Use **Verversen** to refresh. **Spelers** lets parents assign an optional nickname to a browser island or clear its playtime. Clear the nickname separately by saving an empty value. **Apparaten** groups usage by estimated device type. Shared profiles appear together. The game sends active seconds and device category every 15 seconds during play and on hiding the page. Counting stops after a minute without input. Offline time may be lost. SQLite stores daily totals and the latest report time per island and device category for 30 calendar days, pruning older rows on the next report. No raw user agent is stored.
+
+**Leerinzichten** filters by island and the last 7 or 30 days. A play visit starts per island, device category and calendar day after a gap of at least 30 minutes or on first activity. Learning counts use the most recent 500 events. Each valid submission counts once. New exercises record difficulty, whether the result changed, and whether it was low, high or correct. Exact answers are never sent. Older events lack exercise identifiers and remain in aggregate counts only. Closing a tab without a recorded exit does not count as skipping. A declined invitation is separate from leaving an exercise. The report describes behavior and cannot determine intent or reasoning ability.
+
+Under **Instellingen → Rekenniveau**, choose **Opwarmen** for short exercises, **Automatisch** for a warm-up followed by multi-step challenges after a correct answer per topic, or **Uitdaging** for immediate challenges. Save with **Opslaan** and reload the game. The choice applies to all islands. Automatic progression uses each island’s recent learning history. Animals start their own warm-up with each conversation.
+
 Match the island code in the game to the dashboard. Select topics for invitations, choose intensity, adjust review spacing and verification reminders, and cap model calls per minute per device IP. Reload the game after changing settings. Learners can still open tools directly. Review up to 500 learning events per island or delete them. The log describes in-game actions and cannot establish mastery. Generated requests in the inbox are selected from supported categories. Approval never executes code. An adult can export an edited development request separately.
 
 World saves live in `~/.thinkle.sqlite`. Confirmed edits, undo and appearance changes trigger autosave immediately. Rapid edits can share a revision. Bewaar saves the current confirmed island on demand. Place or confirm a preview first. Up to 30 previous snapshots per island are recoverable from the dashboard. Close the game before restoring and reload afterwards. The app retries transient errors while open. Wait for ✓ Opgeslagen. Pending changes are also stored in session storage when available and retried on refresh in that tab. Keep the tab open until the server confirms the save. If another tab changed the island, Bewaar asks before replacing its version. Keep separate database backups before upgrades. Historical backups require separate retention and deletion management.
@@ -49,6 +61,7 @@ In another terminal, with the local model installed and ready, run
 
 ```sh
 export URL=http://127.0.0.1:5167 TEST_DB=/private/tmp/thinkle-testing.sqlite
+node admin-browser.mjs # Chrome, fresh test database only
 node check-ops.mjs
 npm run journeys
 node exploration.mjs

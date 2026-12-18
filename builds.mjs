@@ -36,7 +36,7 @@ try {
   await click("Controleer");
   await p.waitForSelector("#feedback[data-outcome=success]");
   await click("Verder spelen");
-  await click("↶ Terug");
+  await click("Terug");
   assert.equal((await snapshot()).items.length, 0);
   await chat("tuin 5 bij 4");
   await click("Plaatsen");
@@ -65,8 +65,8 @@ try {
   async function furnishFloor(floor) {
     await p.locator("#kit").click();
     assert(await p.locator("#floorNav").isHidden());
-    await click("🛋 Binnen");
-    await click("🪑 Stoel");
+    await click("Binnen");
+    await click("Stoel");
     await click("Plaatsen");
     const { items } = await snapshot();
     const chair = items.at(-1);

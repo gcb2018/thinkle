@@ -1,6 +1,15 @@
+import { tr, format } from "./language.js";
 import { localSize } from "./terrain.js";
 import { extras } from "./catalog.js";
-import { targets, label, equivalent, euros, parseCents } from "./learning.js";
+import {
+  challenging,
+  challenge,
+  targets,
+  label,
+  equivalent,
+  euros,
+  parseCents,
+} from "./learning.js";
 import { food, partsCount } from "./math.js";
 export { partsCount };
 const plurals = {
@@ -23,7 +32,7 @@ export function available(o) {
   return list;
 }
 export function activity(o, topic, ctx) {
-  const objects = plurals[o.kind];
+  const objects = tr(plurals[o.kind]);
   const meal = food[o.kind],
     snack = meal && o.kind !== "Pizza";
   const pizza = o.kind === "Pizza",
@@ -60,15 +69,22 @@ export function activity(o, topic, ctx) {
     question,
     checkBtn;
   const unit = snack
-    ? meal.unit
+    ? tr(meal.unit)
     : pizza
-      ? "punten"
+      ? tr("punten")
       : garden
-        ? "bloemen"
-        : "sterren";
+        ? tr("bloemen")
+        : tr("sterren");
   const name =
     objects ||
-    (snack ? meal.unit : pizza ? "pizza" : garden ? "tuin" : "vloer");
+    (snack
+      ? tr(meal.unit)
+      : pizza
+        ? "pizza"
+        : garden
+          ? tr("tuin")
+          : tr("vloer"));
+  let hard, problem, taken;
   let price, quantity, cost, groups, goalPrice, discount;
   function order() {
     price = [250, 125, 175, 350][turn % 4];
@@ -93,7 +109,7 @@ export function activity(o, topic, ctx) {
       b.classList.toggle("picked", selected.has(i));
       b.setAttribute("aria-pressed", String(selected.has(i)));
     }
-    info.textContent = selected.size + " van " + whole + " · " + unit;
+    info.textContent = selected.size + tr(" van ") + whole + " · " + unit;
     legend.textContent =
       solved || preview ? equivalent(selected.size, whole) : "";
     if (legend.textContent) {
@@ -115,62 +131,71 @@ export function activity(o, topic, ctx) {
     update();
   }
   function prompt() {
+    if (problem) return problem.question;
+    if (hard)
+      return format(
+        meal
+          ? "Pip eet {part} van de {item}. Kies alles wat overblijft."
+          : "Pip gebruikt {part} van het geheel. Kies alle vakjes die overblijven.",
+        { part: label(taken, whole, topic), item: name },
+      );
     if (topic === "Korting")
       return (
-        (snack ? "De hele schaal kost " : "De hele pizza kost ") +
+        (snack ? tr("De hele schaal kost ") : tr("De hele pizza kost ")) +
         euros(cost) +
-        ". Vandaag krijg je " +
+        tr(". Vandaag krijg je ") +
         discount +
-        "% korting. Wat betaal je nu?"
+        tr("% korting. Wat betaal je nu?")
       );
     if (topic === "Geld")
       return (
         quantity +
         " " +
-        (objects || meal.unit) +
-        " kosten " +
+        (objects || tr(meal.unit)) +
+        tr(" kosten ") +
         euros(price) +
-        " per stuk. Wat betaal je samen?"
+        tr(" per stuk. Wat betaal je samen?")
       );
     if (topic === "Delen")
       return (
         (objects
-          ? "Een set " + objects + " kost "
+          ? tr("Een set ") + objects + tr(" kost ")
           : snack
-            ? "De schaal kost "
-            : "De pizza kost ") +
+            ? tr("De schaal kost ")
+            : tr("De pizza kost ")) +
         euros(cost) +
-        ". Jullie delen de rekening met " +
+        tr(". Jullie delen de rekening met ") +
         groups +
-        " personen. Hoeveel betaalt ieder?"
+        tr(" personen. Hoeveel betaalt ieder?")
       );
     if (topic === "Vermenigvuldigen" && objects)
       return (
         quantity +
         (extras[o.kind]?.outside || ["Boom", "Pad"].includes(o.kind)
-          ? " tuinen krijgen elk 2 "
-          : " huizen krijgen elk 2 ") +
+          ? tr(" tuinen krijgen elk 2 ")
+          : tr(" huizen krijgen elk 2 ")) +
         objects +
-        ". Hoeveel " +
+        tr(". Hoeveel ") +
         objects +
-        " zijn dat samen?"
+        tr(" zijn dat samen?")
       );
     if (topic === "Vermenigvuldigen")
       return (
         quantity +
-        " borden krijgen elk 2 " +
-        (snack ? unit : "tomaatjes") +
-        ". Hoeveel heb je nodig?"
+        tr(" borden krijgen elk 2 ") +
+        (snack ? unit : tr("tomaatjes")) +
+        tr(". Hoeveel heb je nodig?")
       );
     if (topic === "Breuken" && turn % 4 === 3 && whole % 5 === 0)
-      return "Kies twee keer 1/5 van de " + name + ".";
+      return tr("Kies twee keer 1/5 van de ") + name + ".";
     const target = label(goal, whole, topic);
-    if (snack) return "Kies " + target + " van de " + unit + " voor Pip.";
+    if (snack)
+      return tr("Kies ") + target + tr(" van de ") + unit + tr(" voor Pip.");
     return pizza
-      ? "Kies " + target + " van de pizza voor Pip."
+      ? tr("Kies ") + target + tr(" van de pizza voor Pip.")
       : garden
-        ? "Plant bloemen op " + target + " van je tuin."
-        : "Maak een sterrenpatroon op " + target + " van de vloer.";
+        ? tr("Plant bloemen op ") + target + tr(" van je tuin.")
+        : tr("Maak een sterrenpatroon op ") + target + tr(" van de vloer.");
   }
   function verify() {
     if (solved) return;
@@ -187,15 +212,21 @@ export function activity(o, topic, ctx) {
         actual < 0 ||
         !Number.isInteger(actual)
       )
-        return say("Vul een bedrag of aantal in, bijvoorbeeld 2,50 of 4.");
-      expected = topic === "Vermenigvuldigen" ? quantity * 2 : goalPrice;
+        return say(tr("Vul een bedrag of aantal in, bijvoorbeeld 2,50 of 4."));
+      expected =
+        problem?.answer ??
+        (topic === "Vermenigvuldigen" ? quantity * 2 : goalPrice);
     }
     solved = actual === expected;
-    learning.result(solved);
+    learning.result(solved, actual, expected);
     if (solved) update();
     flash(
       solved,
-      solved ? "Dat klopt!" : actual < expected ? "Nog te weinig" : "Te veel",
+      solved
+        ? tr("Dat klopt!")
+        : actual < expected
+          ? tr("Nog te weinig")
+          : tr("Te veel"),
       (m) => {
         if (pizza || money) return m.position.y > 1;
         const i = m.userData.index;
@@ -205,8 +236,9 @@ export function activity(o, topic, ctx) {
     grid.dataset.result = solved ? "yes" : "no";
     setTimeout(() => delete grid.dataset.result, 1500);
     if (solved) {
-      const explanation =
-        topic === "Korting"
+      const explanation = problem
+        ? problem.explanation
+        : topic === "Korting"
           ? euros(cost) +
             " − " +
             euros(cost - goalPrice) +
@@ -219,48 +251,59 @@ export function activity(o, topic, ctx) {
               : money
                 ? quantity + " × 2 = " + expected
                 : equivalent(goal, whole);
-      say("Gelukt! " + explanation);
+      say(tr("Gelukt! ") + explanation);
       checkBtn.remove();
       if (answer) answer.disabled = true;
-      btn(row(), "Nog een idee", () => {
+      btn(row(), tr("Nog een idee"), () => {
         turn++;
         init();
       });
     } else {
       say(
-        money
-          ? (actual < expected ? "Dat is te weinig. " : "Dat is te veel. ") +
+        problem
+          ? problem.hint
+          : money
+            ? (actual < expected
+                ? tr("Dat is te weinig. ")
+                : tr("Dat is te veel. ")) +
               (topic === "Delen"
-                ? "Zijn alle delen even groot?"
-                : "Bekijk de groepjes nog eens.")
-          : actual < goal
-            ? "Je hebt nog te weinig gekozen. Klik er iets bij."
-            : "Je hebt te veel gekozen. Klik iets weg.",
+                ? tr("Zijn alle delen even groot?")
+                : tr("Bekijk de groepjes nog eens."))
+            : actual < goal
+              ? tr("Je hebt nog te weinig gekozen. Klik er iets bij.")
+              : tr("Je hebt te veel gekozen. Klik iets weg."),
       );
     }
   }
   function hint() {
-    if (solved) return say("Sla je ontwerp op of probeer iets anders.");
+    if (solved) return say(tr("Sla je ontwerp op of probeer iets anders."));
     learning.hint();
     assist++;
+    if (problem)
+      return say(assist === 1 ? problem.hint : problem.formula + " = ?");
+    if (hard && assist === 1)
+      return say(
+        tr("Bereken eerst hoeveel Pip neemt. Trek dat af van het geheel."),
+      );
     if (money) {
       if (topic === "Korting") {
         say(
           assist === 1
-            ? "Bereken eerst hoeveel geld er af gaat."
-            : "Verdeel de prijs in " +
+            ? tr("Bereken eerst hoeveel geld er af gaat.")
+            : tr("Verdeel de prijs in ") +
                 100 / discount +
-                " gelijke delen. Haal er één af.",
+                tr(" gelijke delen. Haal er één af."),
         );
         return;
       }
       if (topic === "Delen")
         say(
-          "Verdeel het bedrag in " +
+          tr("Verdeel het bedrag in ") +
             groups +
-            " gelijke delen. Reken in centen.",
+            tr(" gelijke delen. Reken in centen."),
         );
-      else say("Begin met twee groepjes. Hoeveel groepjes komen er nog bij?");
+      else
+        say(tr("Begin met twee groepjes. Hoeveel groepjes komen er nog bij?"));
       if (assist === 2)
         add(
           "p",
@@ -275,25 +318,29 @@ export function activity(o, topic, ctx) {
     }
     const denom = Number(label(goal, whole, "Breuken").split("/")[1]);
     say(
-      "Verdeel het geheel in " +
+      tr("Verdeel het geheel in ") +
         denom +
-        " gelijke groepen. Ik heb de eerste groep omlijnd.",
+        tr(" gelijke groepen. Ik heb de eerste groep omlijnd."),
     );
     for (let i = 0; i < whole / denom; i++)
       grid.children[i].classList.add("sample");
     if (assist >= 2)
       say(
-        "Eén groep heeft " +
+        tr("Eén groep heeft ") +
           whole / denom +
-          " vakjes. Je zoekt " +
+          tr(" vakjes. Je zoekt ") +
           label(goal, whole, "Breuken") +
-          " van het geheel.",
+          tr(" van het geheel."),
       );
   }
   function init() {
     document.getElementById("feedback").hidden = true;
+    const wins = learning.successes(topic);
+    hard = challenging(learning.settings.difficulty, wins);
+    problem =
+      hard && money ? challenge(topic, objects || tr(meal.unit), wins) : null;
     order();
-    learning.start(o, topic);
+    learning.start(o, topic, hard);
     selected.clear();
     solved = false;
     assist = 0;
@@ -302,8 +349,13 @@ export function activity(o, topic, ctx) {
       topic === "Breuken" && turn % 4 === 3 && whole % 5 === 0
         ? (2 * whole) / 5
         : choices[turn % choices.length];
+    if (hard && !money) {
+      taken = choices[wins % choices.length];
+      goal = whole - taken;
+    }
     panel.replaceChildren();
-    add("small", topic + " · " + name);
+    if (hard) add("strong", tr("Uitdaging") + " · ");
+    add("small", tr(topic) + " · " + name);
     add(
       "h2",
       snack || objects
@@ -318,19 +370,19 @@ export function activity(o, topic, ctx) {
     if (stats.skips >= 2 && !money)
       add(
         "small",
-        "Kies eerst één vakje. Met Vergelijk zie je hoeveel dat is.",
+        tr("Kies eerst één vakje. Met Vergelijk zie je hoeveel dat is."),
       );
     say(question.textContent);
     grid = add("div", "");
     grid.className = pizza ? "pizza" : "patch";
     grid.style.setProperty("--cols", snack ? 5 : localSize(o).w);
     if (snack) grid.classList.add("snacks");
-    if (meal || !money)
+    if (!problem && (meal || !money))
       for (let i = 0; i < whole; i++) {
         const b = btn(grid, snack ? meal.icon : "", () => toggle(i));
         b.setAttribute(
           "aria-label",
-          (snack ? "Stuk " : pizza ? "Punt " : "Vak ") + (i + 1),
+          (snack ? tr("Stuk ") : pizza ? tr("Punt ") : tr("Vak ")) + (i + 1),
         );
         if (pizza) b.style.setProperty("--i", i);
         if (money) {
@@ -339,7 +391,8 @@ export function activity(o, topic, ctx) {
             selected.add(i);
         }
       }
-    if (topic === "Korting") {
+    if (problem) grid.hidden = true;
+    else if (topic === "Korting") {
       const r = row();
       add("span", euros(cost), r);
       add("b", "−" + discount + "%", r);
@@ -370,7 +423,8 @@ export function activity(o, topic, ctx) {
       add(
         "span",
         topic === "Vermenigvuldigen"
-          ? objects || (snack ? unit : "tomaatjes")
+          ? objects ||
+              (snack ? unit : problem ? tr(meal.unit) : tr("tomaatjes"))
           : "euro",
         r,
       );
@@ -388,13 +442,13 @@ export function activity(o, topic, ctx) {
         learning.check();
         preview = true;
         update();
-        say("De balk laat jouw deel van het geheel zien.");
+        say(tr("De balk laat jouw deel van het geheel zien."));
       });
     if (!money)
-      btn(row(), meal ? "Serveer" : "Bewaar ontwerp", () =>
+      btn(row(), meal ? "Serveer" : tr("Bewaar ontwerp"), () =>
         finish([...selected]),
       );
-    btn(panel, "Verder spelen", leave);
+    btn(panel, tr("Verder spelen"), leave);
   }
   init();
   return { toggle, hint };

@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 import { extras, treats } from "./catalog.js";
 import {
   ground,
@@ -70,16 +71,16 @@ export function carryItem(item, before, after) {
 }
 
 export function upstairsProblem(o, house, items) {
-  if (!o.small) return "Bouw een huis, tuin of zwembad op de grond.";
+  if (!o.small) return tr("Bouw een huis, tuin of zwembad op de grond.");
   if (!house || house.kind !== "Huis" || !(house.floors > o.floor))
-    return "Maak eerst de verdieping leeg.";
+    return tr("Maak eerst de verdieping leeg.");
   if (
     o.x < house.x ||
     o.z < house.z ||
     o.x + o.w > house.x + house.w ||
     o.z + o.d > house.z + house.d
   )
-    return "Blijf binnen de muren van deze verdieping.";
+    return tr("Blijf binnen de muren van deze verdieping.");
   const { w, d } = localSize(house);
   const a = localPoint(house, o.x, o.z),
     b = localPoint(house, o.x + o.w, o.z + o.d);
@@ -94,7 +95,7 @@ export function upstairsProblem(o, house, items) {
       Math.min(a.x, b.x) < edge &&
       Math.min(a.z, b.z) < stairRun(d) + 1
     )
-      return "Laat de trap en de overloop vrij.";
+      return tr("Laat de trap en de overloop vrij.");
   }
   if (
     items.some(
@@ -108,7 +109,7 @@ export function upstairsProblem(o, house, items) {
         o.z + o.d > b.z,
     )
   )
-    return "Hier staat al iets op deze verdieping.";
+    return tr("Hier staat al iets op deze verdieping.");
   return "";
 }
 
@@ -119,15 +120,15 @@ export function placementProblem(o, items, trees) {
       items.find((h) => h.id === o.houseId),
       items,
     );
-  if (!ground(o)) return "Kies vlak gras of de vlakke sneeuw op de top.";
+  if (!ground(o)) return tr("Kies vlak gras of de vlakke sneeuw op de top.");
   for (let x = o.x; x < o.x + o.w; x++)
     for (let z = o.z; z < o.z + o.d; z++)
       if (trees.has(cellKey(x, z)))
-        return "Hier staat een boom. Kies een vrije plek.";
+        return tr("Hier staat een boom. Kies een vrije plek.");
   if (crossesHouse(o, items))
-    return "Zet elk voorwerp helemaal binnen of buiten het huis.";
+    return tr("Zet elk voorwerp helemaal binnen of buiten het huis.");
   if (o.kind === "Huis" && o.floors > 1 && (o.w < 2 || o.d < 2))
-    return "Maak het huis minstens 2 bij 2 voor de trap.";
+    return tr("Maak het huis minstens 2 bij 2 voor de trap.");
   const before = items.find((b) => b.id === o.id);
   const resizingHouse =
     o.kind === "Huis" &&
@@ -140,7 +141,7 @@ export function placementProblem(o, items, trees) {
     if (b.floor) {
       if (o.kind === "Huis" && before && b.houseId === o.id) {
         const issue = upstairsProblem(carryItem(b, before, o), o, []);
-        if (issue) return "Verplaats eerst de spullen boven. " + issue;
+        if (issue) return tr("Verplaats eerst de spullen boven. ") + issue;
       }
       continue;
     }
@@ -151,7 +152,7 @@ export function placementProblem(o, items, trees) {
         b.x + b.w <= house.x + house.w &&
         b.z + b.d <= house.z + house.d;
       if (inside(before) !== inside(o))
-        return "Verplaats eerst het voorwerp dat in de weg staat.";
+        return tr("Verplaats eerst het voorwerp dat in de weg staat.");
     }
     const space = o.kind === "Zwembad" || b.kind === "Zwembad" ? 1 : 0;
     if (
@@ -161,7 +162,7 @@ export function placementProblem(o, items, trees) {
       b.z >= o.z + o.d + space
     )
       continue;
-    if (space) return "Laat rond het zwembad één meter vrij.";
+    if (space) return tr("Laat rond het zwembad één meter vrij.");
     const [house, part] = o.kind === "Huis" ? [o, b] : [b, o];
     if (
       house.kind === "Huis" &&
@@ -178,16 +179,16 @@ export function placementProblem(o, items, trees) {
         Math.max(a.x, b.x) > w - 1 &&
         Math.min(a.z, b.z) < stairRun(d) + 1
       )
-        return "Laat de trap vrij.";
+        return tr("Laat de trap vrij.");
       if (
         Math.min(a.x, b.x) === 0 &&
         Math.min(a.z, b.z) < end &&
         Math.max(a.z, b.z) > start
       )
-        return "Laat de deur vrij.";
+        return tr("Laat de deur vrij.");
       continue;
     }
-    return "Hier staat al iets. Kies een vrije plek.";
+    return tr("Hier staat al iets. Kies een vrije plek.");
   }
   return "";
 }

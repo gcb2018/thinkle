@@ -1,3 +1,4 @@
+import { locale, format, tr } from "./language.js";
 export const topics = [
   "Oppervlakte",
   "Omtrek",
@@ -9,16 +10,21 @@ export const topics = [
   "Delen",
   "Vermenigvuldigen",
 ];
+export const difficulties = ["Opwarmen", "Automatisch", "Uitdaging"];
+export function challenging(mode, successes) {
+  return mode === "Uitdaging" || (mode !== "Opwarmen" && successes > 0);
+}
 export const defaults = {
+  difficulty: "Automatisch",
   topics,
   intensity: "Rustig",
   interval: 1,
   verification: true,
 };
 export const number = (n) =>
-  n.toLocaleString("nl-NL", { maximumFractionDigits: 2 });
+  n.toLocaleString(locale, { maximumFractionDigits: 2 });
 export const euros = (cents) =>
-  (cents / 100).toLocaleString("nl-NL", { style: "currency", currency: "EUR" });
+  (cents / 100).toLocaleString(locale, { style: "currency", currency: "EUR" });
 export function parseCents(s) {
   const m = s.trim().match(/^€?\s*(\d{1,5})(?:[,.](\d{1,2}))?$/);
   return m ? Number(m[1]) * 100 + Number((m[2] || "").padEnd(2, "0")) : null;
@@ -94,4 +100,67 @@ export function suggest(events, settings, available, kind, now = Date.now()) {
   return candidates
     .filter((t) => t.next <= now)
     .sort((a, b) => priority(a) - priority(b))[0];
+}
+
+// Amounts are in cents. Each price divides evenly across all shares and discounts.
+export function challenge(topic, item, round) {
+  const people = 3 + (round % 4);
+  const n = people * (2 + (round % 3));
+  const price = round % 9 === 0 ? 275 : 100 + 25 * (round % 9);
+  const cost = n * price;
+  const values = { item, n, price: euros(price), people };
+  const subtotal = n + " × " + euros(price);
+  function task(question, hint, answer, formula, extra = {}) {
+    return {
+      question: format(question, { ...values, ...extra }),
+      hint: tr(hint),
+      answer,
+      formula,
+      explanation:
+        formula +
+        " = " +
+        (topic === "Vermenigvuldigen" ? answer : euros(answer)),
+    };
+  }
+  switch (topic) {
+    case "Geld": {
+      const cash = (Math.floor(cost / 1000) + 1) * 1000;
+      return task(
+        "Je koopt {n} {item} voor {price} per stuk. Je betaalt met {cash}. Hoeveel krijg je terug?",
+        "Bereken eerst de totale prijs. Trek die af van wat je betaalt.",
+        cash - cost,
+        euros(cash) + " − (" + subtotal + ")",
+        { cash: euros(cash) },
+      );
+    }
+    case "Delen":
+      return task(
+        "{people} vrienden kopen samen {n} {item} voor {price} per stuk. Ze delen de kosten eerlijk. Wat betaalt ieder?",
+        "Bereken de totale prijs en deel die door het aantal vrienden.",
+        cost / people,
+        "(" + subtotal + ") ÷ " + people,
+      );
+    case "Vermenigvuldigen": {
+      const size = 4 + (round % 6),
+        away = 5 + (round % 7);
+      return task(
+        "Pip heeft {n} groepjes van {size} {item}. Pip geeft er {away} weg. Hoeveel blijven er over?",
+        "Vermenigvuldig eerst. Trek er daarna af wat Pip weggeeft.",
+        n * size - away,
+        n + " × " + size + " − " + away,
+        { size, away },
+      );
+    }
+    case "Korting": {
+      const discount = [10, 20, 25, 30][round % 4];
+      const full = n * 200;
+      return task(
+        "{n} {item} kosten {price} per stuk. Je krijgt {discount}% korting op het totaal. Wat betaal je?",
+        "Bereken de prijs zonder korting. Bereken dan de korting en trek die af.",
+        (full * (100 - discount)) / 100,
+        n + " × " + euros(200) + " × " + (100 - discount) + "%",
+        { price: euros(200), discount },
+      );
+    }
+  }
 }

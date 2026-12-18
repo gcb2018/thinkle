@@ -1,10 +1,11 @@
+import { tr } from "./language.js";
 export async function connect(headers, status, button) {
   const get = async () => {
     const r = await fetch("/save", {
       headers,
       signal: AbortSignal.timeout(6000),
     });
-    if (!r.ok) throw Error("Eiland niet beschikbaar");
+    if (!r.ok) throw Error(tr("Eiland niet beschikbaar"));
     return (await r.json()) || { rev: 0, items: [] };
   };
   button.disabled = true;
@@ -12,7 +13,7 @@ export async function connect(headers, status, button) {
   try {
     remote = await get();
   } catch (e) {
-    status.textContent = "Verbinding weg. Herlaad om opnieuw te proberen.";
+    status.textContent = tr("Verbinding weg. Herlaad om opnieuw te proberen.");
     throw e;
   }
 
@@ -54,7 +55,8 @@ export async function connect(headers, status, button) {
   async function flush() {
     running = true;
     button.disabled = true;
-    status.textContent = "Opslaan…";
+    status.classList.remove("saved");
+    status.textContent = tr("Opslaan…");
     try {
       while (dirty) {
         const version = edits;
@@ -79,21 +81,22 @@ export async function connect(headers, status, button) {
             }
             if (r.status === 409) {
               conflict = true;
-              status.textContent = "Eiland elders gewijzigd. Kies Bewaar.";
+              status.textContent = tr("Eiland elders gewijzigd. Kies Bewaar.");
               return;
             }
             if ([403, 413, 422].includes(r.status)) {
-              status.textContent = "Niet opgeslagen. Probeer Bewaar.";
+              status.textContent = tr("Niet opgeslagen. Probeer Bewaar.");
               return;
             }
           } catch {}
-          status.textContent = "Nog niet opgeslagen · opnieuw verbinden…";
+          status.textContent = tr("Nog niet opgeslagen · opnieuw verbinden…");
           await new Promise((resolve) =>
             setTimeout(resolve, Math.min(8000, 500 * 2 ** attempt)),
           );
         }
       }
-      status.textContent = "✓ Opgeslagen";
+      status.textContent = tr("✓ Opgeslagen");
+      status.classList.add("saved");
     } finally {
       running = false;
       button.disabled = false;
@@ -107,14 +110,16 @@ export async function connect(headers, status, button) {
         const latest = await get();
         if (
           !confirm(
-            "Dit eiland is ook ergens anders veranderd. Wil je die veranderingen vervangen door het eiland in dit tabblad?",
+            tr(
+              "Dit eiland is ook ergens anders veranderd. Wil je die veranderingen vervangen door het eiland in dit tabblad?",
+            ),
           )
         )
           return;
         confirmed = latest.rev;
         conflict = false;
       } catch {
-        status.textContent = "Geen verbinding. Probeer Bewaar opnieuw.";
+        status.textContent = tr("Geen verbinding. Probeer Bewaar opnieuw.");
         return;
       } finally {
         button.disabled = false;

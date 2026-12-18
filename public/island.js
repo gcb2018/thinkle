@@ -1,3 +1,4 @@
+import { tr } from "./language.js";
 import * as T from "./three.module.js";
 import {
   cellKey,
@@ -566,8 +567,7 @@ export function ambience(button) {
     timer = setTimeout(chirp, 12000 + Math.random() * 18000);
   }
   function sync() {
-    button.textContent = enabled ? "🔊" : "🔇";
-    button.title = enabled ? "Geluid uitzetten" : "Geluid aanzetten";
+    button.title = enabled ? tr("Geluid uitzetten") : tr("Geluid aanzetten");
     button.setAttribute("aria-pressed", String(enabled));
     clearTimeout(timer);
     if (!ctx) return;

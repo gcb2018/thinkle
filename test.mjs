@@ -541,3 +541,66 @@ test("furniture occupies only its own storey and travels with the house", () => 
   }
   assert.deepEqual([bench.x, bench.z, bench.w, bench.d], [9, 6, 2, 1]);
 });
+
+import { challenge, challenging } from "./public/learning.js";
+import { messages } from "./public/lang-en.js";
+test("English covers the build catalogue and maths topics without changing IDs", () => {
+  for (const id of [...kinds, ...defaults.topics]) assert(messages[id], id);
+});
+test("parent difficulty allows warm-ups, progression and direct challenges", () => {
+  assert(!challenging("Opwarmen", 5));
+  assert(!challenging("Automatisch", 0));
+  assert(challenging("Automatisch", 1));
+  assert(challenging(undefined, 1));
+  assert(challenging("Uitdaging", 0));
+});
+test("multi-step prices and counts have exact positive answers", () => {
+  assert.equal(challenge("Geld", "bomen", 1).answer, 500);
+  assert.equal(challenge("Delen", "bomen", 1).answer, 375);
+  assert.equal(challenge("Vermenigvuldigen", "bomen", 1).answer, 54);
+  assert.equal(challenge("Korting", "appels", 0).answer, 1080);
+  for (const topic of ["Geld", "Delen", "Vermenigvuldigen", "Korting"])
+    for (let turn = 0; turn < 100; turn++) {
+      const task = challenge(topic, "bomen", turn);
+      assert(Number.isSafeInteger(task.answer) && task.answer > 0);
+      assert(!task.question.includes("undefined"));
+      assert.match(task.question, /bomen/);
+    }
+});
+
+import { summarize } from "./public/insights.js";
+test("separates changed answers, recoveries, exits and declined invites across sessions", () => {
+  const attempt = (session, task, types) =>
+    types.map((type) => ({ session, task, type }));
+  const events = [
+    ...attempt("a", 1, ["start", "retry", "retry", "success"]),
+    ...attempt("b", 1, ["start", "skip"]),
+    ...attempt("a", 2, ["start", "retry", "skip"]),
+    ...attempt("a", 3, ["start", "skip"]).map((e) => ({
+      ...e,
+      declined: true,
+    })),
+    ...attempt("b", 2, ["start", "success"]),
+    ...attempt("b", 3, ["start"]),
+    { type: "success" },
+  ];
+  events[2].changed = false;
+  events[3].changed = true;
+  const s = summarize(events);
+  for (const [key, value] of Object.entries({
+    right: 3,
+    wrong: 3,
+    changed: 1,
+    same: 1,
+    skips: 2,
+    declined: 1,
+    unanswered: 1,
+    afterError: 1,
+    first: 1,
+    answered: 3,
+    recovered: 1,
+    errors: 2,
+    started: 5,
+  }))
+    assert.equal(s[key], value, key);
+});
