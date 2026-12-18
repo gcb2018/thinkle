@@ -39,7 +39,7 @@ export function reports({
       return row;
     };
   }
-  function analytics({ activity, plots, nicknames, locks }, player) {
+  function analytics({ activity, plots, nicknames, locks, visible }, player) {
     const ids = [
       ...new Set([
         ...activity.map((r) => r.plot),
@@ -53,7 +53,7 @@ export function reports({
       add(
         section,
         "p",
-        "Spelers wisselen via Instellingen. Gebruik een koppelcode om een eiland toe te voegen.",
+        "Nieuwe spelers verschijnen op het keuzescherm. Iedereen op dit thuisnetwerk kan zichtbare eilanden zonder pincode openen. Gebruik een bijnaam.",
       );
       button(section, "Nieuwe speler", () => {
         const name = ask("Bijnaam")?.trim();
@@ -99,6 +99,27 @@ export function reports({
           if (name.length > 32) return alert(a("Gebruik maximaal 32 tekens."));
           load({ action: "nickname", plot: id, name });
         });
+        const shown = Object.hasOwn(visible, id);
+        if (shown) {
+          const change = add(tr.firstChild, "button", "");
+          change.className = "changeAvatar";
+          change.title = a("Volgende avatar");
+          change.setAttribute("aria-label", change.title);
+          const picture = add(change, "img", "");
+          picture.src = "/avatar-" + visible[id] + ".svg";
+          picture.alt = "";
+          change.onclick = () =>
+            load({
+              action: "visibility",
+              plot: id,
+              visible: true,
+              avatar: (visible[id] + 1) % 6,
+            });
+          tr.firstChild.prepend(change);
+        }
+        button(cell, shown ? "Verberg speler" : "Toon op keuzescherm", () =>
+          load({ action: "visibility", plot: id, visible: !shown }),
+        );
         button(cell, "Koppelcode", async () => {
           try {
             const { code } = await api({ action: "pair", plot: id });

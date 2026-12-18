@@ -11,9 +11,9 @@ Bouw met Pip een huis, leg een zwembad aan en ontdek spelenderwijs hoeveel tegel
 
 ## Als ouder
 
-Ga naar **Voor ouders** op het welkomstscherm. Via het venster van Thinkle vind je het bestand `.thinkle.sqlite.parent` in je thuismap. Open het als tekst en kopieer het wachtwoord. Bewaar dit bestand privé. Iedereen met toegang tot hetzelfde computeraccount kan het lezen.
+Ga naar **Voor ouders** (`/admin`) op het welkomstscherm. Via het venster van Thinkle vind je het bestand `.thinkle.sqlite.parent` in je thuismap. Open het als tekst en kopieer het wachtwoord. Bewaar dit bestand privé. Iedereen met toegang tot hetzelfde computeraccount kan het lezen.
 
-- Kies **Spelers** voor een bijnaam, een pincode of een nieuw eiland. Gebruik een koppelcode om een eiland op een ander apparaat te openen. Ga in het spel naar **Instellingen → Wissel speler**. De code werkt één keer en verloopt na tien minuten.
+- Kies **Spelers** voor een bijnaam, een pincode of een nieuw eiland. Kies dezelfde speler op een ander apparaat of na het wissen van browsergegevens. Kies voor oudere eilanden eenmalig **Toon op keuzescherm**. Iedereen op het thuisnetwerk ziet de gedeelde bijnamen en kan een eiland zonder pincode openen. Gebruik een koppelcode voor een verborgen eiland. Ga in het spel naar **Instellingen → Wissel speler**. De code werkt één keer en verloopt na tien minuten.
 - Bij **Instellingen** kies je onderwerpen, moeilijkheid en hoe vaak Pip iets voorstelt. Herlaad het spel na wijzigingen.
 - **Leerinzichten** toont goede en foute antwoorden, nieuwe pogingen, hulp en overgeslagen opgaven. Vraag bijvoorbeeld ‘Wat heb je bij de tweede poging anders gedaan?’ Het spel kan niet bepalen waarom een kind stopt of hoe goed het redeneert.
 - Speeltijd, type apparaat en oefengegevens blijven op je eigen installatie. Registratie staat standaard aan. Zet deze vóór het spelen uit of kies 7, 30 of 90 dagen. Per eiland blijven hoogstens 500 leergebeurtenissen bewaard.

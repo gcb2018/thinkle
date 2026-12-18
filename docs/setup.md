@@ -2,7 +2,7 @@
 
 ## Local computer
 
-Run the desktop launcher or follow the [source instructions](../README.md). Use one installation at a time per database. The game runs at `http://127.0.0.1:5067/`, the language and family introduction at `/welcome`, and the dashboard at `/parents` or `/ouders`. The process must keep running while you play.
+Run the desktop launcher or follow the [source instructions](../README.md). Use one installation at a time per database. The game runs at `http://127.0.0.1:5067/`, the language and family introduction at `/welcome`, and the dashboard at `/admin`. The process must keep running while you play.
 
 By default the database is `.thinkle.sqlite` in the user’s home folder. Its sibling file `.thinkle.sqlite.parent` contains a randomly generated parent password. On Windows, open it in Notepad under `%USERPROFILE%`. On macOS press Shift–Command–G in Finder and enter `~`, then use Command–Shift–period to show hidden files. On Unix you can read the key locally with `cat ~/.thinkle.sqlite.parent`. To rotate it, quit Thinkle, move the key to a protected location and restart. A new key is generated. Protect old backups separately.
 
@@ -43,7 +43,7 @@ Other options include `PORT` (default 5067) and `THINKLE_DB` (absolute file path
 ## Save, recover and update
 
 - Wait for Saved. Close other tabs before switching players, restoring or updating. Use the same browser and address. Browser site data contains island keys. Changing host, protocol or browser creates a different storage area.
-- On a new browser, open Players in the dashboard and request a link code for the existing island. In the game choose Settings → Switch player → Link with code. Codes work once for ten minutes. PINs can be reset by a parent. Players without PINs share access with anyone using their browser profile.
+- On a new browser, select the same avatar and enter the PIN if prompted. For an older or imported island select Show on picker in Players to make it visible to everyone on the home network. To keep it off the shared list, request a link code instead. Hiding an island preserves access on previously linked browsers. Set a PIN to restrict access. In the game choose Settings → Switch player → Link with code. Codes work once for ten minutes. PINs can be reset by a parent. Players without PINs share access with anyone using their browser profile.
 - In Learning records, restore one of up to 30 previous save revisions. In Players, Export downloads the world and recent activity. Import island creates a separate copy of the saved world only. Use Link code to open it. An island without a saved world has nothing to import.
 - For a full desktop backup, **quit Thinkle** and copy the database to private storage. Restore only a trusted copy with Thinkle closed. Keep a separate copy of the current file first. The parent key is stored separately.
 - From source use `npm run backup -- /private/path/family.sqlite`. Stop the server before running `npm run restore -- /private/path/family.sqlite`. Restore preserves the replaced database next to it with a timestamp. These commands use Node 24.

@@ -6,6 +6,7 @@ import {
 } from "node:crypto";
 export function family(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS locks(plot TEXT PRIMARY KEY, digest BLOB);
+ CREATE TABLE IF NOT EXISTS roster(plot TEXT PRIMARY KEY, ref TEXT UNIQUE, avatar INTEGER);
  CREATE TABLE IF NOT EXISTS removed(hash TEXT PRIMARY KEY);`);
   const sessions = new Map(),
     codes = new Map(),
@@ -35,7 +36,33 @@ export function family(db) {
       (!locked(id) || (session?.id === id && session.until > Date.now()))
     );
   }
-  function join(ip, { code, id, pin }) {
+  function players() {
+    return db
+      .prepare(
+        `SELECT ref,avatar,substr(roster.plot,1,6) AS island,nickname,
+      locks.plot IS NOT NULL AS locked FROM roster
+      LEFT JOIN nicknames USING(plot) LEFT JOIN locks USING(plot)
+      ORDER BY roster.rowid`,
+      )
+      .all();
+  }
+  function show(plot, avatar) {
+    db.prepare(
+      "INSERT INTO roster VALUES(?,?,?) ON CONFLICT(plot) DO UPDATE SET avatar=excluded.avatar",
+    ).run(plot, token(), avatar);
+  }
+  function join(ip, { code, id, pin, ref, create, avatar, name }) {
+    if (create === true) {
+      if ((failures.get("new:" + ip) || 0) >= 6) return null;
+      failures.set("new:" + ip, (failures.get("new:" + ip) || 0) + 1);
+      return manage({ action: "create", name, avatar });
+    }
+    if (typeof ref === "string") {
+      const entry = db.prepare("SELECT plot FROM roster WHERE ref=?").get(ref);
+      if (!entry) return null;
+      id = entry.plot;
+      if (!locked(id)) return { id };
+    }
     if ((failures.get(ip) || 0) >= 6) return null;
     failures.set(ip, (failures.get(ip) || 0) + 1);
     if (code) {
@@ -53,9 +80,14 @@ export function family(db) {
     failures.delete(ip);
     const key = token();
     sessions.set(key, { id, until: Date.now() + 12 * 3600000 });
-    return { key };
+    return { key, id };
   }
-  function manage({ action, plot, pin, name }) {
+  function manage({ action, plot, pin, name, avatar, visible }) {
+    if (
+      avatar !== undefined &&
+      (!Number.isInteger(avatar) || avatar < 0 || avatar > 5)
+    )
+      return null;
     if (
       action === "create" &&
       typeof name === "string" &&
@@ -64,9 +96,15 @@ export function family(db) {
     ) {
       const id = randomBytes(16).toString("hex");
       db.prepare("INSERT INTO nicknames VALUES(?,?)").run(id, name.trim());
+      show(id, avatar ?? parseInt(id.slice(0, 2), 16) % 6);
       return { id };
     }
     if (!valid(plot) || removed(plot)) return null;
+    if (action === "visibility" && typeof visible === "boolean") {
+      if (visible) show(plot, avatar ?? parseInt(plot.slice(0, 2), 16) % 6);
+      else db.prepare("DELETE FROM roster WHERE plot=?").run(plot);
+      return { ok: true };
+    }
     if (action === "pair") {
       revokeCodes(plot);
       const code = randomBytes(6).toString("hex");
@@ -90,7 +128,13 @@ export function family(db) {
     if (action === "erase") {
       db.exec("BEGIN IMMEDIATE");
       try {
-        for (const table of ["nicknames", "learning", "playtime", "locks"])
+        for (const table of [
+          "nicknames",
+          "learning",
+          "playtime",
+          "locks",
+          "roster",
+        ])
           db.prepare("DELETE FROM " + table + " WHERE plot=?").run(plot);
         for (const table of ["versions", "saves"])
           db.prepare("DELETE FROM " + table + " WHERE id=?").run(plot);
@@ -108,5 +152,5 @@ export function family(db) {
   function revokeCodes(plot) {
     for (const [key, link] of codes) if (link.id === plot) codes.delete(key);
   }
-  return { manage, join, allowed, locked, removed };
+  return { manage, join, allowed, locked, removed, players };
 }

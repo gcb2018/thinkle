@@ -7,12 +7,16 @@ Thinkle runs on the computer that starts it. In family mode this may be another 
 | Island key, linked islands, preferences and last location | Reopen the game | Browser site storage |
 | Unsaved changes and temporary PIN session | Retry saves and unlock the current tab | Browser session storage |
 | World, avatar and up to 30 previous saves | Play, undo and recovery | Local SQLite database |
-| Optional parent nickname and salted PIN digest | Recognise and protect an island | Local database |
+| Nickname, avatar, visibility and salted PIN digest | Recognise and protect an island | Local database |
 | Active seconds, estimated computer/tablet/phone category and last report time | Playtime and visits | Daily local records |
 | Topic, game object, time, exercise and session identifiers, correctness, hints, changed result and error direction | Learning suggestions and reports | Up to 500 recent events per island |
 | Supported idea categories and parent review decisions | Ideas inbox | Shared local records |
 
 Pip can send short requests to your own server to classify a supported action. The game keeps no raw conversation history. The report does not store exact answers. The server uses network addresses in memory for access checks and throttling. Developers who explicitly enable playtest capture can save screenshots and notes separately. That tool is excluded from packaged builds.
+
+## Player picker
+
+New players appear on the household picker. Anyone who can reach the game can see shared nicknames, avatars, short island labels and whether a PIN is set. Use a nickname and set a PIN to restrict access. Older islands are listed on previously linked browsers. Parents can share or hide them under Players. Hiding removes a profile from the shared list and keeps existing browser links.
 
 ## Controls
 

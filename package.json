@@ -1,6 +1,6 @@
 {
   "name": "thinkle",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Build an island and explore maths together in English or Dutch.",
   "scripts": {
     "test": "node --check dev/check.mjs && node --check dev/client.js && node --test test.mjs dev/notes.test.mjs",

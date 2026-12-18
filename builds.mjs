@@ -1,3 +1,4 @@
+import { newPlayer } from "./test-player.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
@@ -30,6 +31,7 @@ const snapshot = async () => {
 };
 try {
   await p.goto(process.env.URL || "http://127.0.0.1:5067");
+  await newPlayer(p, "builds");
   await p.waitForSelector("body>canvas");
   await chat("Organiseer een feestje met eten en drinken");
   await click("Plaatsen");

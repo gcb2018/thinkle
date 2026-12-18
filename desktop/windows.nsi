@@ -1,5 +1,7 @@
 Unicode True
 Name "Thinkle"
+Icon "..\public\favicon.ico"
+UninstallIcon "..\public\favicon.ico"
 OutFile "..\dist\Thinkle-Windows-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Thinkle"
 RequestExecutionLevel user

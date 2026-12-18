@@ -1,5 +1,5 @@
 import { a } from "./admin-language.js";
-import { english, locale } from "./language.js";
+import { english, locale, switchLanguage } from "./language.js";
 import { reports } from "./reports.js";
 const ask = (text, value = "") => window.prompt(a(text), value);
 const confirm = (text) => window.confirm(a(text));
@@ -45,28 +45,35 @@ const views = reports({
   load,
   current: () => page,
 });
+const labels = Array.from(
+  form.querySelectorAll("h1,p,button,small"),
+  (node) => [node, node.textContent.trim().replace(/\s+/g, " ")],
+);
 function languagePicker(el) {
-  const lang = select(
-    el,
-    ["Nederlands", "English"],
-    english ? "English" : "Nederlands",
-  );
-  lang.setAttribute("aria-label", a("Taal"));
-  lang.onchange = () => {
-    localStorage.setItem(
-      "thinkle.language",
-      lang.value === "English" ? "en" : "nl",
-    );
-    location.reload();
+  const lang = add(el, "button", "");
+  lang.type = "button";
+  lang.className = "flag";
+  lang.title = english ? "Nederlands" : "English";
+  lang.setAttribute("aria-label", lang.title);
+  const img = add(lang, "img", "");
+  img.src = english ? "/nl.svg" : "/gb.svg";
+  img.alt = "";
+  lang.onclick = () => {
+    switchLanguage();
+    translateLogin();
+    if (form.hidden) load();
   };
 }
-document.title = a(document.title);
-document.documentElement.lang = english ? "en" : "nl";
-for (const node of form.querySelectorAll("h1,p,button,small"))
-  node.textContent = a(node.textContent);
-for (const attr of ["aria-label", "placeholder"])
-  form.querySelector("input").setAttribute(attr, a("Ouderwachtwoord"));
-languagePicker(form);
+function translateLogin() {
+  document.title = a("Thinkle · Ouders");
+  document.documentElement.lang = english ? "en" : "nl";
+  for (const [node, text] of labels) node.textContent = a(text);
+  for (const attr of ["aria-label", "placeholder"])
+    form.querySelector("input").setAttribute(attr, a("Ouderwachtwoord"));
+  form.querySelector(".flag")?.remove();
+  languagePicker(form);
+}
+translateLogin();
 let timeout;
 function resetTimer() {
   clearTimeout(timeout);

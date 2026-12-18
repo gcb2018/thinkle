@@ -1,9 +1,14 @@
 import { messages, commands } from "./lang-en.js";
 
-export const english =
+export let english =
   typeof document !== "undefined" &&
   localStorage.getItem("thinkle.language") === "en";
-export const locale = english ? "en-GB" : "nl-NL";
+export let locale = english ? "en-GB" : "nl-NL";
+export function switchLanguage() {
+  english = !english;
+  locale = english ? "en-GB" : "nl-NL";
+  localStorage.setItem("thinkle.language", english ? "en" : "nl");
+}
 export function tr(text) {
   return english && Object.hasOwn(messages, text) ? messages[text] : text;
 }

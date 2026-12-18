@@ -40,7 +40,10 @@ try {
   for (const path of [
     "/",
     "/game.js",
-    "/parents",
+    "/logo.svg",
+    "/favicon.ico",
+    "/players",
+    "/picker.css",
     "/welcome",
     "/admin-language.js",
     "/profiles.js",

@@ -1,3 +1,4 @@
+import { newPlayer } from "../test-player.mjs";
 import { chromium } from "playwright";
 import { writeFileSync } from "node:fs";
 // Run against a local test server with URL and CHROME as for the browser journeys.
@@ -99,6 +100,7 @@ window.icons=${renderPreviews.toString()};
     });
   });
   await p.goto(process.env.URL);
+  await newPlayer(p, "dev/previews");
   await p.waitForFunction(() => window.icons);
   const img = await p.evaluate(() => window.icons());
   writeFileSync(

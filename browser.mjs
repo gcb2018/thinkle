@@ -1,3 +1,4 @@
+import { newPlayer } from "./test-player.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
@@ -12,6 +13,7 @@ try {
   p.on("pageerror", console.error);
   p.setDefaultTimeout(process.env.CI ? 30000 : 5000);
   await p.goto(process.env.URL || "http://127.0.0.1:5067");
+  await newPlayer(p, "browser");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const chat = async (msg) => {
     await p.fill("#idea", msg);

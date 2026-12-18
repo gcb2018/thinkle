@@ -160,7 +160,7 @@ header > * {
   line-height: 1.06;
   gap: 5px;
 }
-.brand svg {
+.brand img {
   width: 43px;
   height: 43px;
 }
@@ -827,7 +827,7 @@ body:has(#tools:not([hidden])) #floorNav {
     font-size: 20px;
     padding: 5px 10px;
   }
-  .brand svg {
+  .brand img {
     width: 30px;
     height: 34px;
   }
@@ -920,7 +920,7 @@ body:has(#tools:not([hidden])) #floorNav {
     border: 0;
     padding: 0;
   }
-  .brand svg {
+  .brand img {
     width: 36px;
     filter: drop-shadow(0 1px 1px white);
   }
@@ -946,27 +946,4 @@ body:has(#tools:not([hidden])) #floorNav {
   #panel {
     max-height: calc(100dvh - 98px);
   }
-}
-dialog.profiles {
-  background: #fffdf5;
-  color: #164435;
-  border: 0;
-  border-radius: 22px;
-  padding: 24px;
-  width: min(360px, 92vw);
-  text-align: center;
-}
-.profiles::backdrop {
-  background: #153e37bb;
-}
-.profiles :is(button, input, a),
-#switchPlayer {
-  display: block;
-  width: 100%;
-  margin: 10px auto;
-  padding: 10px;
-  border-radius: 12px;
-  font: inherit;
-  color: #164435;
-  background: #e2f4e3;
 }

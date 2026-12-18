@@ -1,0 +1,233 @@
+body:has(.picker[open]) > :not(.picker) {
+  visibility: hidden;
+}
+dialog.picker {
+  outline: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: auto;
+  margin: 0;
+  padding: 24px clamp(18px, 4vw, 72px);
+  border: 0;
+  border-radius: 0;
+  color: #163f38;
+  text-align: center;
+  background:
+    radial-gradient(
+      ellipse 75% 30% at 100% 114%,
+      #a7dca8 99%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse 82% 32% at 5% 110%, #c2e9b5 99%, transparent 100%),
+    radial-gradient(
+      ellipse 100% 30% at 90% 103%,
+      #d9f1ca 99%,
+      transparent 100%
+    ),
+    linear-gradient(#def4f0, #fffbea 85%);
+  box-shadow: none;
+}
+.picker[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pickTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.pickTop strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 26px;
+  font-weight: 950;
+  letter-spacing: -1px;
+}
+.pickTop strong img {
+  width: 44px;
+}
+.picker button {
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+.picker .flag {
+  background: #ffffffba;
+  padding: 10px;
+  border-radius: 14px;
+}
+.flag img {
+  display: block;
+  width: 27px;
+  border-radius: 3px;
+}
+.pickBody {
+  margin: auto;
+  padding: 36px 0;
+  width: min(950px, 100%);
+}
+.pickBody h1 {
+  font-size: clamp(34px, 5vw, 58px);
+  letter-spacing: -0.04em;
+  font-weight: 950;
+  margin: 0 0 34px;
+}
+.pickGrid,
+.pickChoices {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(14px, 2vw, 24px);
+}
+.picker .pickTile {
+  width: clamp(114px, 15.6vw, 160px);
+  padding: 4px;
+  background: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  font-size: 19px;
+}
+.pickTile span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pickTile img,
+.pickTile i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 23%;
+  box-shadow:
+    0 6px 0 #205d491c,
+    0 10px 24px #184c3810;
+  transition: transform 0.18s;
+}
+.pickTile i {
+  font: 500 66px Nunito;
+  background: #fffef6;
+  color: #27806b;
+  border: 3px dashed #85b8a5;
+}
+.pickTile:hover :is(img, i),
+.pickTile:focus-visible :is(img, i) {
+  transform: translateY(-5px);
+  outline: 4px solid #19725e;
+  outline-offset: 3px;
+}
+.pickTile small {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 12px;
+  background: #fffcf0;
+  padding: 4px 9px;
+  border-radius: 20px;
+}
+.picker .pickBack,
+.pickFooter a {
+  display: inline-block;
+  background: transparent;
+  color: #306450;
+  padding: 10px 18px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.picker .pickBack {
+  margin-top: 32px;
+}
+.pickFooter {
+  margin: 18px 0;
+}
+.pickError {
+  color: #8f2f28;
+  min-height: 24px;
+}
+.picker .pickForm {
+  display: grid;
+  max-width: 410px;
+  gap: 18px;
+  margin: auto;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 6px;
+}
+.pickForm input,
+.picker .pickGo {
+  width: 100%;
+  font-size: 19px;
+  border-radius: 14px;
+  padding: 13px;
+  background: white;
+  border: 2px solid #bddacd;
+}
+.picker .pickGo {
+  background: #126856;
+  color: white;
+  border: 0;
+}
+.pickChoices {
+  gap: 10px;
+}
+.pickChoices button {
+  width: clamp(58px, 13vw, 94px);
+  padding: 0;
+  background: none;
+  border-radius: 22%;
+}
+.pickChoices img {
+  display: block;
+  width: 100%;
+}
+.pickChoices [aria-pressed="true"] {
+  outline: 3px solid #126856;
+  outline-offset: 2px;
+}
+#switchPlayer {
+  display: block;
+  width: 100%;
+  margin: 12px auto;
+}
+
+.pickError:empty {
+  display: none;
+}
+.picker .pickForm {
+  align-items: stretch;
+}
+.pickForm input {
+  min-width: 0;
+}
+.pickChoices {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+}
+.pickChoices button {
+  width: clamp(65px, 18vw, 88px);
+}
+@media (max-height: 700px) {
+  .pickBody {
+    padding: 18px 0;
+  }
+  .pickBody h1 {
+    margin-bottom: 20px;
+  }
+  .picker .pickBack {
+    margin-top: 14px;
+  }
+  .pickFooter {
+    margin: 8px 0;
+  }
+}

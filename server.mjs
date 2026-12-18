@@ -75,11 +75,17 @@ const files = {
   "/previews.webp": "public/previews.webp",
   "/game.css": "public/game.css",
   "/nunito.woff2": "public/nunito.woff2",
-  "/parents": "public/admin.html",
-  "/ouders": "public/admin.html",
+  "/logo.svg": "public/logo.svg",
+  "/favicon.ico": "public/favicon.ico",
+  "/icon.png": "public/icon.png",
+  "/picker.css": "public/picker.css",
+  "/gb.svg": "public/gb.svg",
+  "/nl.svg": "public/nl.svg",
   "/three.module.js": "node_modules/three/build/three.module.js",
   "/three.core.js": "node_modules/three/build/three.core.js",
 };
+for (let i = 0; i < 6; i++)
+  files["/avatar-" + i + ".svg"] = "public/avatar-" + i + ".svg";
 for (const name of [
   "storage",
   "language",
@@ -210,10 +216,19 @@ server
             css: "text/css",
             woff2: "font/woff2",
             webp: "image/webp",
+            svg: "image/svg+xml",
+            png: "image/png",
+            ico: "image/x-icon",
           }[files[path].split(".").at(-1)] ?? "text/javascript",
         );
         return send(200, await readFile(files[path]));
       }
+      if (["/ouders", "/parents", "/admin/"].includes(path)) {
+        res.setHeader("Location", "/admin");
+        return send(302);
+      }
+      if (path === "/players" && req.method === "GET")
+        return send(200, profiles.players());
       const admin = path === "/admin";
       if (development && (path === "/dev" || path.startsWith("/dev/")))
         return await development.developer(req, res, send, password);
@@ -224,8 +239,8 @@ server
           req.headers.accept?.includes("text/html") &&
           !req.headers["x-parent"]
         ) {
-          res.setHeader("Location", "/ouders");
-          return send(302);
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          return send(200, await readFile("public/admin.html"));
         }
         const supplied = Buffer.from(req.headers["x-parent"] || "");
         if (
@@ -273,6 +288,12 @@ server
                 "SELECT * FROM playtime WHERE day >= date('now','localtime','-29 days') ORDER BY seen DESC",
               )
               .all(),
+            visible: Object.fromEntries(
+              db
+                .prepare("SELECT plot,avatar FROM roster")
+                .all()
+                .map((row) => [row.plot, row.avatar]),
+            ),
             locks: db
               .prepare("SELECT plot FROM locks")
               .all()
@@ -282,7 +303,7 @@ server
             ideas: db.prepare("SELECT * FROM ideas").all(),
             plots: db
               .prepare(
-                "SELECT id,rev FROM saves UNION SELECT plot,0 FROM learning WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM locks WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM nicknames WHERE plot NOT IN (SELECT id FROM saves)",
+                "SELECT id,rev FROM saves UNION SELECT plot,0 FROM roster WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM learning WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM locks WHERE plot NOT IN (SELECT id FROM saves) UNION SELECT plot,0 FROM nicknames WHERE plot NOT IN (SELECT id FROM saves)",
               )
               .all()
               .map(({ id, rev }) => ({
@@ -358,7 +379,9 @@ server
           const id = randomBytes(16).toString("hex");
           if (!persist(id, { ...data.world, rev: 1 })) return send(400);
           return send(200, { id });
-        } else if (["create", "erase", "pin", "pair"].includes(action)) {
+        } else if (
+          ["create", "erase", "pin", "pair", "visibility"].includes(action)
+        ) {
           const outcome = profiles.manage(data);
           return outcome ? send(200, outcome) : send(422);
         } else if (

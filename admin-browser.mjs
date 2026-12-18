@@ -1,3 +1,4 @@
+import { newPlayer } from "./test-player.mjs";
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -14,13 +15,14 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await p.goto(url);
+  await newPlayer(p, "admin-browser");
   await p.waitForSelector("body>canvas");
   await click("Instellingen");
   await p.waitForTimeout(1500);
   const sent = p.waitForResponse((r) => r.url().endsWith("/playtime"));
   await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   assert.equal((await sent).status(), 200);
-  await p.goto(url + "/ouders");
+  await p.goto(url + "/admin");
   await p.fill(
     "input",
     await readFile(process.env.TEST_DB + ".parent", "utf8"),

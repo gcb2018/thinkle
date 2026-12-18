@@ -49,7 +49,7 @@ jobs:
         run: |
           node desktop/prepare.mjs
           if ($LASTEXITCODE) { exit 1 }
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /out:dist\Thinkle.exe desktop\Windows.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /win32icon:public\favicon.ico /out:dist\Thinkle.exe desktop\Windows.cs
           if ($LASTEXITCODE) { exit 1 }
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" desktop\windows.nsi

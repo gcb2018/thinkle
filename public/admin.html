@@ -1,5 +1,9 @@
 <!doctype html>
 <html lang="nl">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" /><link
+    rel="apple-touch-icon"
+    href="/icon.png"
+  />
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
@@ -244,6 +248,79 @@
       h1 {
         font-size: 25px;
       }
+    }
+
+    form {
+      position: relative;
+    }
+    aside b,
+    form h1 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 40px 0 0;
+      letter-spacing: -0.7px;
+      font-size: 23px;
+    }
+    aside b::before,
+    form h1::before {
+      content: "";
+      background: url(/logo.svg) center/contain no-repeat;
+      width: 35px;
+      height: 35px;
+      flex-shrink: 0;
+    }
+    button.flag {
+      position: absolute;
+      top: 24px;
+      right: 16px;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 38px;
+      margin: 0;
+      padding: 6px;
+      border: 0;
+      background: transparent;
+    }
+    form button.flag {
+      top: 30px;
+    }
+    button.flag:hover {
+      background: #edf4f3;
+    }
+    button.flag:before {
+      display: none;
+    }
+    .flag img {
+      width: 26px;
+      border-radius: 3px;
+      box-shadow: 0 0 0 1px #0001;
+    }
+    section td:last-child:has(button) {
+      white-space: normal;
+      min-width: 220px;
+    }
+    @media (max-width: 780px) {
+      aside {
+        position: relative;
+      }
+      aside button.flag {
+        top: 11px;
+      }
+    }
+    .changeAvatar {
+      padding: 0;
+      vertical-align: middle;
+      border: 0;
+      margin-right: 10px;
+    }
+    .changeAvatar img {
+      width: 44px;
+      display: block;
+    }
+    .changeAvatar:hover {
+      outline: 2px solid #126856;
     }
   </style>
   <form>

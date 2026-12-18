@@ -1,3 +1,4 @@
+import { newPlayer } from "./test-player.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -19,6 +20,7 @@ const trip = async (name) => {
 };
 try {
   await p.goto(process.env.URL || "http://127.0.0.1:5167");
+  await newPlayer(p, "exploration");
   await p.waitForSelector("body>canvas");
   await p.waitForTimeout(600);
   await shot("start");

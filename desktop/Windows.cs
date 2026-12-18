@@ -14,6 +14,7 @@ class Thinkle : Form {
     }
     Thinkle(){
         Text="Thinkle";
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         ClientSize=new System.Drawing.Size(382,220);
         FormBorderStyle=FormBorderStyle.FixedDialog;

@@ -1,3 +1,4 @@
+import { newPlayer } from "./test-player.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -36,6 +37,7 @@ const feedback = async (type) => {
 page.setDefaultTimeout(process.env.CI ? 30000 : 4500);
 try {
   await page.goto(url);
+  await newPlayer(page, "journeys");
   await page.waitForSelector("body>canvas");
   await shot("start");
   await chat("een tuin 5 bij 4");
@@ -134,7 +136,7 @@ try {
   assert.match(await page.innerText("#panel"), /Tuin ·/);
   if (process.env.TEST_DB) {
     const island = await page.evaluate(() => localStorage.plot);
-    await page.goto(url + "/ouders");
+    await page.goto(url + "/admin");
     await page.fill(
       "input",
       await readFile(process.env.TEST_DB + ".parent", "utf8"),

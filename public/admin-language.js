@@ -1,5 +1,10 @@
 import { english, tr } from "./language.js";
 const labels = {
+  "Volgende avatar": "Next avatar",
+  "Nieuwe spelers verschijnen op het keuzescherm. Iedereen op dit thuisnetwerk kan zichtbare eilanden zonder pincode openen. Gebruik een bijnaam.":
+    "New players appear on the picker. Anyone on this home network can open a visible island without a PIN. Use nicknames.",
+  "Verberg speler": "Hide player",
+  "Toon op keuzescherm": "Show on picker",
   "Thinkle · Ouders": "Thinkle · Parents",
   "Voor ouders op het thuisnetwerk. Pip werkt lokaal.":
     "For parents on your home network. Pip runs locally.",

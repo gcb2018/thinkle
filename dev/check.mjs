@@ -1,3 +1,4 @@
+import { newPlayer } from "../test-player.mjs";
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -18,12 +19,14 @@ p.on("console", (m) => {
 try {
   assert.equal((await p.request.get(url + "/dev/notes")).status(), 401);
   await p.goto(url + "/");
+  await newPlayer(p, "dev/check");
   await p.waitForSelector("body>canvas");
   await p.keyboard.press("F1");
   assert.equal(await p.locator("#report").count(), 0);
   await p.goto(url + "/dev");
   await p.fill("input", await readFile(db + ".parent", "utf8"));
   await p.click("button");
+  await p.locator(".pickTile").first().click();
   await p.waitForSelector("#newNote");
   await p.fill("#idea", "huis");
   await p.press("#idea", "Enter");

@@ -630,3 +630,35 @@ test("pairing is single-use, new PIN revokes sessions and removal prevents reuse
   assert.equal(db.prepare("SELECT count(*) AS n FROM nicknames").get().n, 0);
   db.close();
 });
+
+test("the household picker protects private islands and only unlocks a PIN profile after verification", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(
+    "CREATE TABLE nicknames(plot TEXT PRIMARY KEY,nickname TEXT); CREATE TABLE learning(plot TEXT); CREATE TABLE playtime(plot TEXT); CREATE TABLE saves(id TEXT); CREATE TABLE versions(id TEXT);",
+  );
+  const f = family(db),
+    plot = "a".repeat(32);
+  db.prepare("INSERT INTO nicknames VALUES(?,?)").run(plot, "Old player");
+  assert.deepEqual(f.players(), []);
+  f.manage({ action: "visibility", plot, visible: true });
+  const visible = f.players()[0];
+  assert.equal(visible.nickname, "Old player");
+  assert(!JSON.stringify(visible).includes(plot));
+  assert.equal(f.join("local", { ref: visible.ref }).id, plot);
+  f.manage({ action: "pin", plot, pin: "6789" });
+  assert.equal(f.join("local", { ref: visible.ref }), null);
+  const entered = f.join("local", { ref: visible.ref, pin: "6789" });
+  assert(f.allowed(plot, entered.key));
+  f.manage({ action: "visibility", plot, visible: false });
+  assert.deepEqual(f.players(), []);
+  assert.equal(f.join("local", { ref: visible.ref, pin: "6789" }), null);
+  const { id } = f.join("local", {
+    create: true,
+    name: "New player",
+    avatar: 4,
+  });
+  assert.equal(f.players()[0].avatar, 4);
+  f.manage({ action: "erase", plot: id });
+  assert.deepEqual(f.players(), []);
+  db.close();
+});
